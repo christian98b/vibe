@@ -644,6 +644,88 @@
 				"zh-CN": "支持 35 种语言的流式模型；适合听写。",
 				"zh-HK": "支援 35 種語言的串流模型；適合語音輸入。"
 			}
+		},
+		{
+			"id": "cohere-transcribe-2-nano",
+			"name": "Cohere Transcribe 2 Nano",
+			"languages": [
+				"ar",
+				"de",
+				"el",
+				"en",
+				"es",
+				"fr",
+				"it",
+				"ja",
+				"ko",
+				"nl",
+				"pl",
+				"pt",
+				"vi",
+				"zh"
+			],
+			"tags": [
+				"fast",
+				"dictation"
+			],
+			"publisher": {
+				"name": "Cohere",
+				"url": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano"
+			},
+			"license": "Apache-2.0",
+			"url": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/main/cohere-transcribe-2.0-nano-Q4_K_M.gguf",
+			"size": 334728224,
+			"sha256": "96685bb54510d43e6cd7c729d02931a232466721cc4de3cec5d5d4f3438bcf81",
+			"minAppVersion": "3.5.0",
+			"description": {
+				"en-US": "Small and fast, for 14 languages, with word-level times.",
+				"de-DE": "Klein und schnell, für 14 Sprachen, mit Wort-Zeitstempeln.",
+				"es-ES": "Pequeño y rápido, para 14 idiomas, con tiempos por palabra.",
+				"fr-FR": "Petit et rapide, pour 14 langues, avec les temps par mot.",
+				"ja-JP": "小さく高速。14言語に対応し、単語単位の時刻が付きます。",
+				"zh-CN": "小巧快速，支持 14 种语言，并提供词级时间戳。"
+			}
+		},
+		{
+			"id": "cohere-transcribe-2",
+			"name": "Cohere Transcribe 2",
+			"languages": [
+				"ar",
+				"de",
+				"el",
+				"en",
+				"es",
+				"fr",
+				"it",
+				"ja",
+				"ko",
+				"nl",
+				"pl",
+				"pt",
+				"vi",
+				"zh"
+			],
+			"tags": [
+				"accurate",
+				"dictation"
+			],
+			"publisher": {
+				"name": "Cohere",
+				"url": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0"
+			},
+			"license": "Apache-2.0",
+			"url": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf/resolve/main/cohere-transcribe-2.0-Q4_K_M.gguf",
+			"size": 1404711296,
+			"sha256": "27ce7f9d9a69bf00353e8d69a17a4a79f070fad993a3e836ab76514589da8890",
+			"minAppVersion": "3.5.0",
+			"description": {
+				"en-US": "The larger 2B model for 14 languages; the stronger choice for meetings.",
+				"de-DE": "Das größere 2B-Modell für 14 Sprachen; die stärkere Wahl für Meetings.",
+				"es-ES": "El modelo 2B más grande para 14 idiomas; la opción más sólida para reuniones.",
+				"fr-FR": "Le modèle 2B plus grand pour 14 langues ; le meilleur choix pour les réunions.",
+				"ja-JP": "14言語対応の大型2Bモデル。会議向けの本命です。",
+				"zh-CN": "更大的 2B 模型，支持 14 种语言；会议场景更可靠。"
+			}
 		}
 	],
 	"defaults": {

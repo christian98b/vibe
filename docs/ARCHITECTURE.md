@@ -15,7 +15,7 @@ Vibe is a desktop transcription app built with **Tauri** (Rust + TypeScript fron
 
 ### Server (`server/`)
 
-- **Language**: Rust on ggml (`whisper-rs`, `parakeet-rs`, `nemotron-rs`, `vad-rs`, `nemotron-diarize-rs`)
+- **Language**: Rust on ggml (`whisper-rs`, `parakeet-rs`, `nemotron-rs`, `cohere-rs`, `zipformer-rs`, `vad-rs`, `nemotron-diarize-rs`)
 - **Location**: `server/` in this repository, its own Cargo workspace; crate and binary `vibe-server`
 - **Purpose**: single local process for audio transcription, model loading, streaming, and diarization, behind an OpenAI-compatible HTTP API
 - Bundled as the `vibe-server` sidecar with the desktop app

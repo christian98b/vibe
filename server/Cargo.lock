@@ -277,6 +277,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c8d4a3bb8b1e0c1050499d1815f5ab16d04f0959b233085fb31653fbfc9d98f9"
 
 [[package]]
+name = "cohere-rs"
+version = "0.1.0"
+dependencies = [
+ "ggml-rs-sys",
+ "hound",
+ "rayon",
+ "rustfft",
+ "tempfile",
+ "thiserror",
+ "tracing",
+ "tracing-subscriber",
+ "vad-rs",
+]
+
+[[package]]
 name = "colorchoice"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2157,6 +2172,7 @@ dependencies = [
  "axum",
  "bytes",
  "clap",
+ "cohere-rs",
  "futures-util",
  "hound",
  "humantime",

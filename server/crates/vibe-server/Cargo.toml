@@ -12,6 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 whisper-rs = { path = "../whisper-rs", features = ["ffi"] }
+cohere-rs = { path = "../cohere-rs" }
 nemotron-rs = { path = "../nemotron-rs" }
 parakeet-rs = { path = "../parakeet-rs" }
 zipformer-rs = { path = "../zipformer-rs" }
