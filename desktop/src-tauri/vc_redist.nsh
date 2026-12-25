@@ -55,9 +55,32 @@ Section
     ;
     ; "Installed" is 1 for any VC++ 2015-2022 runtime, so checking only that leaves a
     ; machine with 14.24 believing it is fine. Read the version out of the same key.
-    ReadRegStr $0 HKLM "SOFTWARE\Wow6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x64" "Installed"
-    ReadRegDWORD $2 HKLM "SOFTWARE\Wow6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x64" "Major"
-    ReadRegDWORD $3 HKLM "SOFTWARE\Wow6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x64" "Minor"
+    ;
+    ; Which runtime the payload needs depends on the install arch, not the OS arch:
+    ; an x64 install on a WoA device runs emulated and needs the x64 runtime, a
+    ; native ARM64 install needs the ARM64 one. tauri-bundler names the installer
+    ; <product>_<version>_<arch>-setup.exe, so the filename carries the arch; for a
+    ; renamed installer fall back to the OS arch (on WoA the native payload is ARM64,
+    ; anywhere else it is x64 -- the pre-port behavior). $R9 holds the arch.
+    StrCpy $R9 "x64"
+    ${StrLoc} $R8 $EXEFILE "_arm64-" ">"
+    ${If} $R8 != ""
+        StrCpy $R9 "arm64"
+    ${Else}
+        ${StrLoc} $R8 $EXEFILE "_x64-" ">"
+        ${If} $R8 == ""
+            ${If} ${IsNativeARM64}
+                StrCpy $R9 "arm64"
+            ${EndIf}
+        ${EndIf}
+    ${EndIf}
+    DetailPrint "install arch: $R9"
+
+    ; The x86 installer stub reads the 32-bit registry view, where the redist
+    ; registers its key (verified on WoA for arm64 and on x64 Windows for x64).
+    ReadRegStr $0 HKLM "SOFTWARE\Wow6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\$R9" "Installed"
+    ReadRegDWORD $2 HKLM "SOFTWARE\Wow6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\$R9" "Major"
+    ReadRegDWORD $3 HKLM "SOFTWARE\Wow6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\$R9" "Minor"
 
     ; $4 marks whether a runtime is already present: an upgrade that fails leaves the
     ; machine no worse than it was, so it must not abort an otherwise fine install.
@@ -65,23 +88,23 @@ Section
     StrCpy $4 "0"
     ${If} $0 == ""
         StrCpy $R0 "1"
-        DetailPrint "vc_redist not found, installing."
+        DetailPrint "vc_redist.$R9 not found, installing."
     ${Else}
         StrCpy $4 "1"
         ${If} $2 < 14
         ${OrIf} $2 == 14
             ${AndIf} $3 < 40
             StrCpy $R0 "1"
-            DetailPrint "vc_redist $2.$3 is older than 14.40, upgrading."
+            DetailPrint "vc_redist.$R9 $2.$3 is older than 14.40, upgrading."
         ${Else}
             StrCpy $R0 "0"
-            DetailPrint "vc_redist $2.$3 is recent enough, skipping."
+            DetailPrint "vc_redist.$R9 $2.$3 is recent enough, skipping."
         ${EndIf}
     ${EndIf}
 
     ${If} $R0 == "1"
-        StrCpy $0 "https://aka.ms/vs/17/release/vc_redist.x64.exe"
-        StrCpy $1 "$TEMP\vc_redist.x64.exe"
+        StrCpy $0 "https://aka.ms/vs/17/release/vc_redist.$R9.exe"
+        StrCpy $1 "$TEMP\vc_redist.$R9.exe"
 
         NSISdl::download $0 $1
         Pop $0
@@ -117,6 +140,6 @@ Function InstallFailed
     DetailPrint "vc_redist failed to download"
     ; Show a message box to inform the user
     MessageBox MB_OK|MB_ICONEXCLAMATION "Failed to download VC++ Redistributable. Please download and install it manually. Click OK to open the URL to download."
-    ; Open the URL in the default browser
-    ExecShell "open" "https://aka.ms/vs/17/release/vc_redist.x64.exe"
+    ; Open the URL in the default browser. $R9 still holds the install arch.
+    ExecShell "open" "https://aka.ms/vs/17/release/vc_redist.$R9.exe"
 FunctionEnd

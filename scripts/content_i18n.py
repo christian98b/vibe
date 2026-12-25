@@ -37,7 +37,7 @@ DOC_STAMP = re.compile(r"^<!--\s*source:\s*([0-9a-f]+)\s*-->\n*")
 
 
 def website_locales() -> list[str]:
-	registry = json.loads((ROOT / "i18n/locales.json").read_text())
+	registry = json.loads((ROOT / "i18n/locales.json").read_text(encoding="utf-8"))
 	return [item["code"] for item in registry if item["website"] and item["code"] != "en-US"]
 
 
@@ -55,7 +55,7 @@ def source_hash(path: Path) -> str:
 
 
 def frontmatter(path: Path) -> dict[str, str]:
-	match = re.match(r"^---\n(.*?)\n---\n", path.read_text(), re.DOTALL)
+	match = re.match(r"^---\n(.*?)\n---\n", path.read_text(encoding="utf-8"), re.DOTALL)
 	if not match:
 		return {}
 	meta = {}
@@ -116,7 +116,7 @@ def docs_audit() -> tuple[list[str], list[str]]:
 				issues.append(f"docs: {locale}/{path.name} is not a page the site shows")
 				continue
 			english = DOCS / "en-US" / path.name
-			match = DOC_STAMP.match(path.read_text())
+			match = DOC_STAMP.match(path.read_text(encoding="utf-8"))
 			if not match or match.group(1) != source_hash(english):
 				stale.append(path.stem)
 		if missing:
@@ -139,7 +139,7 @@ def stamp() -> int:
 			english = CHANGELOG / path.name
 			if not english.exists():
 				continue
-			text = path.read_text()
+			text = path.read_text(encoding="utf-8")
 			match = re.match(r"^---\n(.*?)\n---\n", text, re.DOTALL)
 			if not match:
 				print(f"  skipped {locale}/{path.name}: no frontmatter")
@@ -156,7 +156,7 @@ def stamp() -> int:
 			english = DOCS / "en-US" / path.name
 			if not english.exists():
 				continue
-			text = path.read_text()
+			text = path.read_text(encoding="utf-8")
 			updated = f"<!-- source: {source_hash(english)} -->\n\n{DOC_STAMP.sub('', text).lstrip()}"
 			if updated != text:
 				path.write_text(updated)

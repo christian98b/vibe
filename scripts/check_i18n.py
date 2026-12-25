@@ -11,7 +11,7 @@ warnings: list[str] = []
 
 
 def read_json(path: Path):
-	return json.loads(path.read_text())
+	return json.loads(path.read_text(encoding="utf-8"))
 
 
 def leaf_keys(value, prefix=""):

@@ -17,7 +17,26 @@ import SupportButton from './SupportButton'
 
 type Platform = 'macos' | 'windows' | 'linux'
 
-const windowsAsset = latestRelease.assets.find((asset) => asset.platform?.toLowerCase() === 'windows')
+// The x64 build stays the default Windows download (one click, as before); the ARM64
+// build is offered next to it. Prefer the explicit x64 asset so a future release whose
+// asset list orders the ARM64 installer first cannot silently flip the default.
+const windowsAsset =
+	latestRelease.assets.find((asset) => asset.platform?.toLowerCase() === 'windows' && asset.arch === 'windows-x86_64') ??
+	latestRelease.assets.find((asset) => asset.platform?.toLowerCase() === 'windows')
+// latest_release.json only gains the windows-aarch64 asset once the first ARM64 release
+// publishes (scripts/website_links.py maps it). Until then the URL is derived from the x64
+// asset: tauri-bundler names NSIS installers vibe_<version>_<arch>-setup.exe (verified by
+// local ARM64 builds), so the option resolves to the right URL the day the asset exists.
+const windowsArm64Asset =
+	latestRelease.assets.find((asset) => asset.platform?.toLowerCase() === 'windows' && asset.arch === 'windows-aarch64') ??
+	(windowsAsset?.name.includes('_x64-setup.exe')
+		? {
+				...windowsAsset,
+				name: windowsAsset.name.replace('_x64-setup.exe', '_arm64-setup.exe'),
+				url: windowsAsset.url.replace('_x64-setup.exe', '_arm64-setup.exe'),
+				arch: 'windows-aarch64',
+			}
+		: undefined)
 const macIntelAsset = latestRelease.assets.find((asset) => asset.platform?.toLowerCase() === 'macos' && asset.arch === 'darwin-x86_64')
 const macSiliconAsset = latestRelease.assets.find((asset) => asset.platform?.toLowerCase() === 'macos' && asset.arch === 'darwin-aarch64')
 
@@ -100,7 +119,7 @@ export default function Cta({ onOpenKofi }: CtaProps) {
 					</Button>
 				) : currentPlatform === 'windows' ? (
 					<Button size="lg" className="cta-hero hidden md:flex" asChild>
-						<a href={asset?.url} onClick={() => setPostDownloadOpen(true)}>
+						<a href={windowsAsset?.url} onClick={() => setPostDownloadOpen(true)}>
 							<Windows className="size-[18px]" />
 							{m['download-for']()}
 							{asset?.platform}
@@ -162,6 +181,17 @@ export default function Cta({ onOpenKofi }: CtaProps) {
 						</span>
 					)}
 				</span>
+				{currentPlatform === 'windows' && windowsArm64Asset && (
+					<span className="max-w-md text-center text-[12px] leading-relaxed text-muted-foreground">
+						{m['windows-arm64-note']()}{' '}
+						<a
+							href={windowsArm64Asset.url}
+							onClick={() => setPostDownloadOpen(true)}
+							className="text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground">
+							{m['windows-arm64-download']()}
+						</a>
+					</span>
+				)}
 			</div>
 
 			<Dialog open={mobileModalOpen} onOpenChange={setMobileModalOpen}>

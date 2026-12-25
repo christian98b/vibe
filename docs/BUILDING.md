@@ -27,6 +27,70 @@ workflow runs the same task, so the packages CI has are the packages you get.
 
 Make sure to install XCode from the AppStore and open it once so it will download essential macOS libraries.
 
+**Windows on ARM64** (native `aarch64-pc-windows-msvc` development; verified on a
+Snapdragon device, full port contract and research notes in
+`plans/windows-arm-support/app_spec.txt`):
+
+- Rust: use the native ARM64 toolchain (`rustup default stable-aarch64-pc-windows-msvc`).
+  The MSVC ARM64 build tools and Windows SDK ARM64 libs come from the Visual Studio
+  Installer ("MSVC v143 C++ ARM64 build tools").
+- **clang is required** — MSVC cannot target ARM64 Windows here: `ring` fails without
+  it, and ggml refuses MSVC on ARM outright ("MSVC is not supported for ARM, use
+  clang"). Install LLVM (`winget install -e --id LLVM.LLVM`, gets the native ARM64
+  build) and export `CC_aarch64_pc_windows_msvc=clang-cl` and
+  `CXX_aarch64_pc_windows_msvc=clang-cl` for cargo builds.
+- **Native ARM64 cmake** for the ggml libs: the pip/uv cmake is x64-emulated on WoA and
+  reports `CMAKE_SYSTEM_PROCESSOR=AMD64`, which makes ggml compile x86 arch sources
+  into the ARM64 build (duplicate symbols at link). Use Kitware's
+  `cmake-<ver>-windows-arm64.zip` from the CMake releases.
+- **Native ARM64 chore**: the install script fetches the x64 build when run from an
+  emulated shell. Grab `chore-aarch64-pc-windows-msvc.zip` from the getchore release
+  instead, so `$ARCH` and `platform-id` report arm64 (`windows-aarch64-msvc`).
+- pnpm: install the exact version pinned in `packageManager` (`npm i -g pnpm@<pin>`);
+  a newer global pnpm tries to auto-switch to the pin and fails silently.
+- **Native vs cross**: the native flow (this device, and the `windows-11-arm` CI
+  runners) is the verified full-build flow — build on WoA with the native ARM64
+  toolchain. Cross-compiling also works for checks: from the x64 Windows
+  toolchain (`rustup target add aarch64-pc-windows-msvc --toolchain
+  stable-x86_64-pc-windows-msvc`), `cargo +stable-x86_64-pc-windows-msvc check
+  -p vibe --target aarch64-pc-windows-msvc` succeeds on this device (verified
+  session 5; the x64 toolchain runs under emulation here, a physical x64 host
+  was not available). A full cross *link* additionally needs the MSVC ARM64
+  build tools + Windows SDK ARM64 libs on the host (init.sh checks for them) and
+  the clang-cl env for ring/aws-lc-sys; the ggml libs still need the clang-cl +
+  native-cmake recipe below, which `chore build-libs` encodes.
+- **Sidecars**: `chore setup aarch64-pc-windows-msvc` maps to
+  `vibe-server-windows-arm64-with-ffmpeg.zip` in the server release pinned by
+  `.server-version`. Until that asset is published the fetch 404s; meanwhile
+  stage the sidecars from in-tree builds (`chore server-build
+  aarch64-pc-windows-msvc` once the ggml bundle is published, or copy a locally
+  built `vibe-server.exe` plus a winarm64 ffmpeg into `desktop/src-tauri/binaries/`
+  under their triple names, as the port sessions did). The ffmpeg inside that
+  asset is pinned in `server/chorefile` `package-release`: FFmpeg-Builds (BtbN)
+  winarm64 GPL at the immutable `autobuild-2026-12-24-14-01` tag, sha256-pinned
+  (GyanD, the amd64 source, publishes no arm64 build; GPL matches the amd64
+  essentials build's license).
+- **Known ggml gaps on WoA** (MSVC refusal, OpenMP off, advapi32, llvm-rc,
+  Vulkan CPU baseline): documented with the recipe in
+  `server/docs/BUILDING.md` ("Windows on ARM64").
+- **Installing ARM64 over an existing x64 install** (verified on a WoA device):
+  NSIS performs an in-place upgrade — same install dir, every payload file
+  replaced with the ARM64 build, a single uninstall entry, no block or migration
+  prompt. App data is untouched because it lives in the per-identifier profile
+  dir (`%APPDATA%/<identifier>` for settings/projects/logs, `%LOCALAPPDATA%/
+  <identifier>` for downloaded models and the yt-dlp cache), not the install dir,
+  and the identifier does not encode the arch. Settings, projects and downloaded
+  GGUF models are arch-independent and carry over as-is (verified live: a
+  display-language change written by an x64 session rendered in German after the
+  ARM64-over-x64 upgrade, and the profile's whisper model transcribed on both
+  arches). The one arch-specific cache is yt-dlp, and its filename is
+  arch-disambiguated at compile time (`yt-dlp.exe` vs `yt-dlp_arm64.exe`,
+  `cmd/ytdlp.rs` `get_binary_name`), so each arch downloads and runs its own
+  binary — no wrong-arch execution, at the cost of one duplicate download per
+  arch. The vc_redist hook picks the runtime by installer filename (`_x64-` /
+  `_arm64-`), so an x64 install on WoA keeps the x64 runtime for emulation and
+  an ARM64 install gets the ARM64 runtime.
+
 ## Build
 
 ```console

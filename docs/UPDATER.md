@@ -8,6 +8,23 @@ Vibe updates from two channel files on the website, not from GitHub's latest rel
 Each is the `latest.json` a release build produced. Everyone is on stable unless they turn on
 Settings → General → Beta updates. The app side is `desktop/src-tauri/src/updater/`.
 
+## Platform keys in the channel files
+
+Each channel file carries one entry per platform, and the plugin resolves the right key itself —
+the app never picks one. It searches `{os}-{arch}-{installer}` first, then `{os}-{arch}`
+(tauri-plugin-updater 2.10.0, `updater.rs`: `updater_arch()` returns `aarch64` on aarch64
+targets, and the NSIS installer name is `nsis`). Windows on ARM64 therefore reads
+`windows-aarch64-nsis` (preferred) or `windows-aarch64` (fallback), next to the existing
+`windows-x86_64-nsis` / `windows-x86_64`. Each architecture only ever resolves its own keys, so
+an x64 app is never offered the ARM64 build and vice versa.
+
+No endpoint change was needed: `plugins.updater.endpoints` in `tauri.conf.json` points at the
+channel files, which are architecture-independent — the key is resolved inside the file. The ARM64
+keys appear when a release with an ARM64 leg is merged into the channels (`scripts/channel.py`
+copies the release's `latest.json` verbatim). Until then the files have no ARM64 entries: an ARM64
+app with nothing newer sees no update, and one facing a newer version without an ARM64 key gets a
+single rate-limited failed check rather than the wrong architecture's build.
+
 ## How the app updates
 
 All of it is in `desktop/src-tauri/src/updater/`. The webview only shows the `update-state` it
@@ -47,6 +64,33 @@ In an e2e build, without a real update:
 chore e2e js "window.__TAURI__.core.invoke('update_simulate_relaunch'); return 1"
 chore e2e js "window.__TAURI__.core.invoke('update_simulate_state', {state: {phase: 'ready', currentVersion: '3.3.6', version: '3.3.7', interactive: false, remind: true}}); return 1"
 ```
+
+### Mock channel in e2e builds
+
+An e2e build (`--features e2e`) can be pointed at a local mock channel by setting
+`VIBE_E2E_CHANNELS_URL` to a base URL before launch; `Channel::url()` then reads
+`<base>/stable.json` and `<base>/beta.json` instead of the website. The override exists only
+under `#[cfg(feature = "e2e")]` (`updater/channel.rs`): release builds never compile it, and an
+e2e build without the variable keeps the production URL, so the production path is untouched.
+Approved by the maintainer for local verification of the channel behavior (missing platform
+keys, version comparison, per-arch key resolution) without touching the real channel files.
+Any static file server works; the request log of the server proves which channel file and which
+platform artifact URL an app actually fetched. Note the scheduler is disabled in e2e builds
+(`scheduled()`), so checks are driven with the `update_check_now` command.
+
+### Emulated x64 vs native ARM64
+
+The updater is per-architecture by construction: the plugin resolves `{os}-{arch}` from the
+running binary, so an x64 app running under emulation on a WoA device is offered the x64 build
+(`windows-x86_64-nsis`) exactly as on an x64-only machine, and a native ARM64 app is offered
+`windows-aarch64-nsis`. The updater never crosses architectures and no rollback (ARM64 back to
+x64) can be offered: a channel without the running arch's key yields no update for that app.
+Moving an emulated x64 install to the native ARM64 build therefore happens through the
+installer's in-place upgrade (see docs/BUILDING.md, "Installing ARM64 over an existing x64
+install"), which preserves settings, projects and downloaded models — not through the updater.
+One gap worth knowing: the telemetry events carry no architecture property, so they do not
+distinguish an emulated-x64 session from a native-ARM64 one; adding an arch prop is a maintainer
+decision.
 
 ## Version numbers
 

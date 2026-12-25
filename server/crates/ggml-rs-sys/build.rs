@@ -93,7 +93,20 @@ fn link_platform() {
             }
         }
         Ok("windows") => {
-            println!("cargo:rustc-link-lib=static=ggml-vulkan");
+            // Vulkan ships for x86_64 Windows only: windows-aarch64-msvc is the CPU
+            // baseline (libs.chore build-libs configures it with GGML_VULKAN=OFF and
+            // packages no ggml-vulkan.lib), so aarch64 links no Vulkan lib. When
+            // Vulkan-on-WoA happens, flip this condition and the libs.chore flags
+            // together.
+            if env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("x86_64") {
+                println!("cargo:rustc-link-lib=static=ggml-vulkan");
+            }
+            // ggml-cpu reads the CPU brand string from the registry on _WIN32
+            // (ggml-cpu.cpp, ggml_backend_cpu_device_context), so every binary linking
+            // it needs advapi32; without another crate pulling it in, the link fails
+            // with unresolved RegOpenKeyExA/RegQueryValueExA/RegCloseKey (observed on
+            // aarch64-pc-windows-msvc engine test binaries).
+            println!("cargo:rustc-link-lib=advapi32");
             if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
                 for lib in ["stdc++", "gomp", "winpthread"] {
                     println!("cargo:rustc-link-lib=static={lib}");

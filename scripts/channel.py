@@ -45,7 +45,7 @@ def fetch_manifest(version: str) -> dict:
 
 def read_channel(channel: str) -> dict | None:
     path = CHANNELS_DIR / f"{channel}.json"
-    return json.loads(path.read_text()) if path.exists() else None
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
 def write_channel(channel: str, manifest: dict) -> None:

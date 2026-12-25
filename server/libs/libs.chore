@@ -106,6 +106,14 @@ task build-libs {
 		# on private buffers and lacks ops), and ggml's own x86_64 macOS build has it off.
 		if $ARCH == x86_64 { flags="$flags -DGGML_METAL=OFF" }
 		else               { flags="$flags -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON" }
+	} else if $OS == windows && $ARCH == arm64 {
+		# Windows on ARM64 stays on the CPU baseline: Vulkan on WoA (Qualcomm Adreno)
+		# is unverified and out of scope for the first release (plans/windows-arm-support/
+		# app_spec.txt), so no ggml-vulkan.lib is built or packaged here and
+		# ggml-rs-sys/build.rs links it on x86_64 Windows only. OpenMP is off too: the
+		# OpenMP libs leave __kmpc_/omp_ symbols that nothing provides at vibe-server
+		# link time, and the shipping sidecar must not depend on a libomp runtime DLL.
+		flags="$flags -DGGML_VULKAN=OFF -DGGML_OPENMP=OFF"
 	} else {
 		# The loader is opened at runtime (libs/patches/0003), so nothing links against it.
 		flags="$flags -DGGML_VULKAN=ON -DGGML_VULKAN_DYNAMIC_LOADER=ON"
@@ -115,15 +123,64 @@ task build-libs {
 	# instruction on a 2012 Core i5 (#1499). With GGML_NATIVE off, ggml turns on SSE4.2
 	# through AVX2, FMA and BMI2 (Haswell, 2013).
 	if $ARCH == x86_64 { flags="$flags -DGGML_NATIVE=OFF" }
+	# Same reason on Windows ARM64: NEON is the AArch64 baseline, so a generic build
+	# already runs on every WoA device; -mcpu=native would only tie the lib to the
+	# machine that built it.
+	if $OS == windows && $ARCH == arm64 { flags="$flags -DGGML_NATIVE=OFF" }
 	# Visual Studio 17.10 made std::mutex's constructor constexpr, which only works
 	# against an MSVCP140.dll of 14.40 or newer. A machine with an older runtime
 	# installed died with an access violation at the first lock, during model load
 	# (#1438). The define keeps the constructor every runtime has. Through the _INIT
 	# variable, so cmake still adds its own defaults (/EHsc, /DWIN32) after it.
 	if $OS == windows && $flavor == msvc { flags="$flags -DCMAKE_CXX_FLAGS_INIT=/D_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR" }
-	if $OS == windows && $flavor == gnu { cmake -S $src -B $build $flags -G "MinGW Makefiles" }
-	else                                { cmake -S $src -B $build $flags }
-	cmake --build $build --config Release --parallel
+	# Windows on ARM64 needs a different toolchain than every other platform: ggml
+	# refuses MSVC for ARM ("MSVC is not supported for ARM, use clang",
+	# src/ggml-cpu/CMakeLists.txt), so this configures with clang-cl + Ninja.
+	cmake_exe=cmake
+	clang_cl=""
+	llvm_rc=""
+	if $OS == windows && $ARCH == arm64 && $flavor == msvc {
+		# The cmake on PATH may be x64-emulated on WoA (the pip/uv one is): it reports
+		# CMAKE_SYSTEM_PROCESSOR=AMD64 and ggml then compiles x86 sources into the
+		# ARM64 build, which fails to link with duplicate symbols. Use Kitware's
+		# native ARM64 cmake, pinned by hash, cached under target/.
+		cmake_exe=$ROOT/target/cmake-4.5.2-windows-arm64/bin/cmake.exe
+		if ! exists $cmake_exe {
+			mkdir $ROOT/target
+			download https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-windows-arm64.zip $ROOT/target/cmake-4.5.2-windows-arm64.zip --sha256 696fd67ef8458fa2884e2f04062045d042be4cd6eff7340bb1103dda5cdeca81 --timeout 300
+			extract $ROOT/target/cmake-4.5.2-windows-arm64.zip $ROOT/target
+			remove $ROOT/target/cmake-4.5.2-windows-arm64.zip
+		}
+		# clang-cl from LLVM (winget install -e --id LLVM.LLVM); the well-known
+		# install location is accepted when it is not on PATH. Quoted at the call
+		# site below: the path contains a space ("Program Files").
+		if which clang-cl {
+			clang_cl=$(which clang-cl)
+		} else if exists "C:/Program Files/LLVM/bin/clang-cl.exe" {
+			clang_cl="C:/Program Files/LLVM/bin/clang-cl.exe"
+		} else {
+			fail "clang-cl not found; install LLVM (winget install -e --id LLVM.LLVM) or put it on PATH"
+		}
+		# llvm-rc, same resolution: cmake looks next to the compiler for lld-link and
+		# llvm-mt but not for the resource compiler — without this flag it falls back
+		# to a bare `rc`, which is not on PATH outside a vcvars shell and the
+		# configure fails at the compiler test's manifest step.
+		if which llvm-rc {
+			llvm_rc=$(which llvm-rc)
+		} else if exists "C:/Program Files/LLVM/bin/llvm-rc.exe" {
+			llvm_rc="C:/Program Files/LLVM/bin/llvm-rc.exe"
+		} else {
+			fail "llvm-rc not found next to clang-cl; install LLVM (winget install -e --id LLVM.LLVM)"
+		}
+	}
+	if $OS == windows && $ARCH == arm64 && $flavor == msvc {
+		"$cmake_exe" -S $src -B $build $flags -G Ninja -DCMAKE_C_COMPILER="$clang_cl" -DCMAKE_CXX_COMPILER="$clang_cl" -DCMAKE_RC_COMPILER="$llvm_rc"
+	} else if $OS == windows && $flavor == gnu {
+		"$cmake_exe" -S $src -B $build $flags -G "MinGW Makefiles"
+	} else {
+		"$cmake_exe" -S $src -B $build $flags
+	}
+	"$cmake_exe" --build $build --config Release --parallel
 
 	# AVX2 is compiled into every CPU kernel, so one build cannot also serve a CPU
 	# without it. Build the CPU backend twice more: at the AVX baseline (2011+), and
@@ -148,7 +205,15 @@ task build-libs {
 
 	remove $pkg
 	mkdir $pkg/lib $pkg/include
-	if $OS == windows && $flavor == msvc {
+	if $OS == windows && $flavor == msvc && $ARCH == arm64 {
+		# One generic ARM64 CPU lib: NEON is the AArch64 baseline, so there are no
+		# AVX-style variants to build (unlike x86_64's hsw/x64/sse below), and
+		# ggml-rs-sys/build.rs links plain ggml-cpu on non-x86_64. No ggml-vulkan.lib:
+		# Vulkan is off on WoA (see the flags above).
+		stage-lib $build $pkg ggml.lib ggml.lib
+		stage-lib $build $pkg ggml-base.lib ggml-base.lib
+		stage-lib $build $pkg ggml-cpu.lib ggml-cpu.lib
+	} else if $OS == windows && $flavor == msvc {
 		stage-lib $build $pkg ggml.lib ggml.lib
 		stage-lib $build $pkg ggml-base.lib ggml-base.lib
 		stage-cpu-variant $build $pkg hsw ggml-cpu.lib ggml-cpu-hsw.lib

@@ -19,14 +19,25 @@ import httpx
 RELEASES_PATH = Path(__file__).resolve().parent.parent / "website/src/lib/latest_release.json"
 OWNER = "thewh1teagle"
 REPO = "vibe"
-BLACKLIST_PATTERNS = ["opencl", "nvidia", "older", ".rpm", "portable", "cuda", "ubuntu", "setup_", "arm64-setup"]
+# "arm64-setup" was blacklisted preemptively when no release shipped a Windows ARM64
+# installer; the Windows-on-ARM64 port now produces vibe_<version>_arm64-setup.exe, so the
+# pattern is removed and the asset is mapped below. Verified: no existing release has an
+# arm64-setup.exe asset, so this changes nothing for already-published releases.
+BLACKLIST_PATTERNS = ["opencl", "nvidia", "older", ".rpm", "portable", "cuda", "ubuntu", "setup_"]
 VALID_EXTENSION_RE = re.compile(r"\.(sig|json|zip|tar\.gz)$")
 
 
 def get_asset_info(name: str) -> dict[str, str]:
     platform_map = {
         ".deb": {"platform": "Linux", "arch": "darwin-aarch64" if "aarch64" in name else "linux-x86_64"},
-        ".exe": {"platform": "Windows", "arch": "windows-x86_64" if "x64-setup" in name else "unknown"},
+        ".exe": {
+            "platform": "Windows",
+            "arch": (
+                "windows-aarch64"
+                if "arm64-setup" in name
+                else ("windows-x86_64" if "x64-setup" in name else "unknown")
+            ),
+        },
         ".dmg": {"platform": "MacOS", "arch": "darwin-aarch64" if "aarch64" in name else "darwin-x86_64"},
     }
 

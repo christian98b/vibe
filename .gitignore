@@ -49,5 +49,7 @@ tauri-plugin-aptabase/
 **/project.inlang/project_id
 
 # Scratch artifacts for the engine/whisper output comparison (includes a 47MB binary).
-plans/
+# plans/* instead of plans/ so the windows-arm-support contract can be committed.
+plans/*
+!plans/windows-arm-support/
 *.parquet
