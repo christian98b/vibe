@@ -21,7 +21,7 @@ Vibe is a desktop transcription app built with **Tauri** (Rust + TypeScript fron
 - Bundled as the `vibe-server` sidecar with the desktop app
 - Diarization is in-process via `nemotron-diarize-rs` (Nemotron-3-Diarization GGUF from its `scripts/export.py`); Vibe does not bundle or spawn a separate binary
 - **Build**: `server-libs.yml` publishes the prebuilt ggml libraries (`libraries-ggml-<version>-r<revision>`, inputs under `server/libs/`); `server-release.yml` publishes `server-v*` prereleases; `server-test.yml` runs a release across platforms
-- **Distribution**: the app downloads the release named by `.server-version` at build time (`setup` task in the root `chorefile`); `chore server-build` stages an in-tree build instead
+- **Distribution**: the app downloads the release named by `.server-version` at build time (`setup` task in the root `chorefile`); `chore server-build` stages an in-tree build instead. Server release assets per platform: `vibe-server-darwin-arm64-with-ffmpeg.tar.gz`, `vibe-server-darwin-amd64-with-ffmpeg.tar.gz`, `vibe-server-windows-amd64-with-ffmpeg.zip`, `vibe-server-windows-arm64-with-ffmpeg.zip` (mapped in `setup` since the ARM64 port; asset pending first publish), `vibe-server-linux-amd64`, `vibe-server-linux-arm64`. The ggml libraries ship separately as `ggml-libs-<platform>.tar.gz` from the `libraries-ggml-*` release (`windows-aarch64-msvc` flavor produced by `chore build-libs`).
 
 ### FFmpeg Helper
 
@@ -40,3 +40,19 @@ Vibe is a desktop transcription app built with **Tauri** (Rust + TypeScript fron
 Native runtime compatibility issues for transcription usually come from the server or its linked ggml libraries, not the Vibe UI code.
 
 To fix one, change `server/` (a ggml fix goes in `server/libs/patches/` with a revision bump), tag a `server-v*` release, then bump `.server-version` here.
+
+## Windows on ARM64 (aarch64-pc-windows-msvc)
+
+Native ARM64 Windows builds are in progress (contract: `plans/windows-arm-support/`).
+Verified on a Snapdragon dev device: the workspace compiles with `clang-cl`
+(`CC_aarch64_pc_windows_msvc=clang-cl` — `ring` and ggml both refuse MSVC on ARM), the
+ggml libs build with clang-cl + Kitware's native ARM64 cmake and `-DGGML_OPENMP=OFF`,
+and the NSIS installer installs and launches natively. Crypto stays on the existing
+providers (ring + aws-lc-rs via rustls); both compile for ARM64 with clang-cl, so no
+provider switch was needed. Open: publishing the windows-arm64 server/ggml assets
+and CI legs on windows-11-arm. Decisions made since: Vulkan stays off on WoA (CPU
+baseline — `ggml-rs-sys/build.rs` links ggml-vulkan on x86_64 Windows only and
+libs.chore builds with `GGML_VULKAN=OFF`), and `chore build-libs` produces the
+windows-aarch64-msvc libs locally (clang-cl + Ninja + Kitware's native ARM64
+cmake, fetched by the task pinned by sha256), verified by a whisper transcription
+bit-identical to the x64 server.

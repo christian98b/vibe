@@ -32,6 +32,18 @@ impl Channel {
     }
 
     fn url(self) -> String {
+        // Test builds only: VIBE_E2E_CHANNELS_URL points the channel at a local mock so the
+        // update flow can be driven end to end (docs/UPDATER.md, "Mock channel in e2e builds").
+        // Production builds never compile this branch — the release workflow builds without the
+        // e2e feature — and an e2e build without the variable keeps the production URL, so the
+        // production path and its behavior are untouched. Approved by the maintainer for the
+        // Windows-on-ARM64 port's local updater verification.
+        #[cfg(feature = "e2e")]
+        if let Ok(base) = std::env::var("VIBE_E2E_CHANNELS_URL") {
+            if !base.is_empty() {
+                return format!("{}/{}.json", base.trim_end_matches('/'), self.name());
+            }
+        }
         format!("{CHANNELS_URL}/{}.json", self.name())
     }
 }
@@ -74,12 +86,30 @@ pub async fn check(app: &AppHandle, channel: Channel) -> Result<Option<Update>, 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
+
+    /// Serializes the tests that touch VIBE_E2E_CHANNELS_URL: the environment is process-global.
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
 
     #[test]
     fn channels_point_at_their_own_file() {
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         assert!(Channel::Stable.url().ends_with("/updater/stable.json"));
         assert!(Channel::Beta.url().ends_with("/updater/beta.json"));
         assert_eq!(serde_json::from_str::<Channel>("\"beta\"").unwrap(), Channel::Beta);
         assert!(serde_json::from_str::<Channel>("\"nightly\"").is_err());
+    }
+
+    /// Test builds only: the override redirects both channels to the mock base and falls back
+    /// to the production URL when the variable is gone.
+    #[cfg(feature = "e2e")]
+    #[test]
+    fn e2e_channel_override_points_at_the_mock() {
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::set_var("VIBE_E2E_CHANNELS_URL", "http://127.0.0.1:8077/mock/");
+        assert_eq!(Channel::Stable.url(), "http://127.0.0.1:8077/mock/stable.json");
+        assert_eq!(Channel::Beta.url(), "http://127.0.0.1:8077/mock/beta.json");
+        std::env::remove_var("VIBE_E2E_CHANNELS_URL");
+        assert!(Channel::Stable.url().ends_with("/updater/stable.json"));
     }
 }

@@ -1,0 +1,130 @@
+# Vibe for Windows on ARM64 — app spec (long-running contract)
+
+Session 1 (init) wrote this file, feature_list.json, init.sh and claude-progress.txt.
+Future sessions: read this file and claude-progress.txt first, then pick the highest-priority
+feature in feature_list.json with "passes": false, implement it, verify it, and only then mark
+it "passes": true. Never remove or edit features; only flip "passes".
+
+## Goal
+
+Ship a **native Windows on ARM64** build of Vibe (target triple `aarch64-pc-windows-msvc`),
+installable through the existing NSIS installer and updatable through the existing channel
+updater (stable.json / beta.json), with the full native stack running on the device:
+
+- the desktop app (Tauri 2, Rust + webview)
+- the `vibe-server` sidecar with **all** ggml-based inference engines
+  (whisper-rs, parakeet-rs, cohere-rs, nemotron-rs, nemotron-diarize-rs, zipformer-rs, vad-rs)
+- the `ffmpeg` sidecar
+
+"Windows and ARM becomes an install option" = a Windows ARM64 installer on the download page
+and a `windows-aarch64` entry in the updater channels, next to the existing x64 Windows build.
+The x64 build keeps working unchanged (on ARM devices it already runs under Microsoft's x64
+emulation; the native build is about performance — above all ggml inference — and compatibility).
+
+## Verified research (session 1, 2026-12; verified against the exact pinned versions)
+
+- **Rust target**: `aarch64-pc-windows-msvc` is a tier-2 target. Requires the
+  "MSVC v143 - VS 2022 C++ ARM64 build tools" component + Windows SDK ARM64 libs and
+  `rustup target add aarch64-pc-windows-msvc`. Cross-compiling from an x64 Windows machine
+  works; building natively on ARM64 works too.
+- **Tauri bundler**: the project pins `@tauri-apps/cli ~2.10.0`, which pins
+  `tauri-bundler 2.8.0` (checked in tauri-cli 2.10.0's own Cargo.lock). In that exact crate,
+  `binary_arch()` maps any `aarch64*` triple to `Arch::AArch64`, and the NSIS bundler maps
+  `Arch::AArch64 => "arm64"` (NSIS 3.11 is pinned, which supports ARM64). The MSI/WiX bundler
+  maps it too. So `tauri build --target aarch64-pc-windows-msvc --bundles nsis` is supported
+  by the toolchain already in the repo — no Tauri upgrade needed to start.
+- **Updater plugin**: `tauri-plugin-updater 2.10.0` (exact version in Cargo.lock) computes
+  `updater_arch() = "aarch64"` on aarch64 targets and looks up `windows-aarch64-nsis`, then
+  `windows-aarch64`, in the channel JSON. The app side needs no plugin change; the channel
+  files (website/public/updater/*.json, produced via scripts/channel.py in the release
+  workflow) need the new platform entries.
+- **Sidecars**: `chore setup <triple>` already parameterizes everything by target triple and
+  fails with "the server publishes no build for <triple>" for unknown ones. Windows assets are
+  published by `.github/workflows/server-release.yml` as
+  `vibe-server-windows-amd64-with-ffmpeg.zip` (server + ffmpeg in one archive). A
+  `vibe-server-windows-arm64-with-ffmpeg.zip` equivalent must be added, plus a new branch in
+  the root `chorefile` `setup` task. Tauri expects the sidecar files to be named
+  `vibe-server-aarch64-pc-windows-msvc.exe` / `ffmpeg-aarch64-pc-windows-msvc.exe`.
+- **ggml libs**: built per platform by `.github/workflows/server-libs.yml` (Windows flavors
+  `msvc` and `gnu`; CPU-variant libs like `ggml-cpu-hsw.lib`/`ggml-cpu-sse.lib`/`ggml-cpu-x64.lib`
+  plus Vulkan) and fetched via `chore fetch-libs` using `platform-id` (e.g.
+  `windows-amd64-msvc`). A `windows-aarch64-msvc` flavor is needed. The project already carries
+  ggml patches in `server/libs/patches/` — the established way to fix upstream gaps.
+- **KNOWN RISK (spike first)**: ggml's CPU backend on Windows ARM64 with MSVC has incomplete
+  NEON-intrinsics support (upstream: ggml-org/llama.cpp issue #8446; PRs #7191/#28362 work on
+  MSVC/LLVM-based ARM64 builds). Mitigations, in order of preference: build the ggml CPU
+  backend with clang-cl (LLVM) while linking with MSVC, or carry a patch in
+  `server/libs/patches/`. A pure-MSVC build may compile but with a slow or broken backend —
+  verify with actual transcription, not just a successful compile.
+- **CPU feature detection**: `desktop/src-tauri/src/cmd/app.rs` `is_avx2_enabled()` already
+  returns `true` on non-x86 arches, and the server selects ggml CPU-variant libs based on
+  such detection. On ARM64 the variant selection must pick an ARM64-appropriate lib (or a
+  single generic arm64 lib). Audit every `target_arch` cfg and every CPU-variant selection in
+  `desktop/src-tauri/src/` and `server/` for x86 assumptions.
+- **WebView2**: Microsoft ships an official WebView2 Runtime for ARM64; the evergreen
+  bootstrapper installs the correct arch. Verify the NSIS installer flow installs/uses the
+  ARM64 runtime on a WoA machine.
+- **ffmpeg**: BtbN/FFmpeg-Builds publishes `*-winarm64-gpl.zip` / `*-winarm64-lgpl.zip`
+  static builds (lead from web search, verify when implementing). Check which license the
+  project's current ffmpeg sidecar ships under before choosing gpl vs lgpl, and pin by hash
+  like the other sidecars.
+- **VC redist**: `desktop/src-tauri/vc_redist.nsh` (NSIS installer hook) must install the
+  ARM64 VC++ redistributable on ARM64 targets, not the x64 one.
+- **CI**: GitHub-hosted `windows-11-arm` runners are generally available — real ARM64 Windows
+  VMs that can build AND run the app, the server and the installers. Use them for the release
+  matrix legs and for verification. Final install/update e2e on physical WoA hardware
+  (Snapdragon X Elite etc.) stays a manual/self-hosted step.
+- **Signing**: `scripts/sign.py` (remote YubiKey) signs PE files; it should be
+  architecture-agnostic, but verify it signs an ARM64 PE correctly.
+
+## Scope
+
+In scope:
+- toolchain + build for `aarch64-pc-windows-msvc` (desktop app, server, ggml libs)
+- ggml windows-aarch64 lib flavor (CPU backend first; Vulkan on WoA is optional follow-up)
+- server release asset `vibe-server-windows-arm64(-with-ffmpeg).zip` + ffmpeg winarm64 sidecar
+- `chore setup` / `chore server-build` support for the new triple
+- NSIS ARM64 installer incl. vc_redist hook, WebView2, signing, uninstall/upgrade behavior
+- updater channels: `windows-aarch64` entries, channel.py, release workflow
+- CI legs on `windows-11-arm` for release/server-libs/server-release/server-test workflows
+- website download option for Windows ARM64 + changelog
+- docs (BUILDING.md, UPDATER.md, ARCHITECTURE.md) and this plan folder kept up to date
+- e2e verification on ARM64 (hosted runner where possible, physical device for install/update)
+
+Out of scope (do not start without asking):
+- MSIX / Windows Store packaging
+- Vulkan GPU acceleration on Windows on ARM (CPU baseline first)
+- Windows 10 on ARM, 32-bit ARM, Windows on ARM64EC
+- changing any behavior on existing platforms (x64 Windows, macOS, Linux)
+
+## Verification strategy
+
+- Tests tagged `[ci-arm]` in feature_list.json must be runnable on a GitHub-hosted
+  `windows-11-arm` runner (build, unit tests, server tests, silent installer install, app
+  launch, sidecar transcription of fixtures).
+- Tests tagged `[woa-device]` need a physical Windows-on-ARM device (or a self-hosted ARM64
+  runner): interactive install, updater end-to-end, audio recording, global shortcut, tray.
+  If no device is available, leave them "passes": false and say so in claude-progress.txt —
+  do not mark them passing without evidence.
+- Every "passes": true needs a one-line evidence note in claude-progress.txt (command + result).
+
+## Repo rules that apply (from AGENTS.md)
+
+- JS: `pnpm` only. Python: `uv` standalone scripts (`uv run`). Tasks: `chore` (`chore list`).
+- Plan/scratch files live under `plans/`, never in the repo root. This contract lives in
+  `plans/windows-arm-support/`.
+- Files max 700 lines; ask before splitting. Commits: plain subject, no Co-Authored-By or
+  session trailers. One owner for `desktop/src-tauri/src/updater/` — see docs/UPDATER.md.
+- Quote ETAs in minutes, never days. No long sleeps; probe cheaply.
+- Check UI changes in the real app: `chore e2e-build`, `chore e2e-app`, `chore e2e …`
+  (docs/E2E.md).
+
+## Definition of done
+
+1. Every feature in feature_list.json is "passes": true with evidence, or explicitly deferred
+   with the user's agreement recorded in claude-progress.txt.
+2. A tagged release built by the release workflow contains a signed
+   `vibe_<version>_arm64-setup.exe` and the channel files carry `windows-aarch64` entries.
+3. On a Windows-on-ARM device: install → record → transcribe with at least whisper and
+   cohere engines → update to the next version, all natively (no x64 emulation).
+4. Existing platforms are untouched: same installers, same updater keys, same behavior.

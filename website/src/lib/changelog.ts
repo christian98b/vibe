@@ -29,10 +29,13 @@ export interface Release {
 }
 
 function parse(raw: string, locale: string): Release {
-	const match = raw.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/)
+	// \r? tolerates CRLF checkouts (Windows with core.autocrlf): the frontmatter regex
+	// and the line splits must not require bare LF or dev on Windows throws here and
+	// takes the whole page down. Behavior on LF files is unchanged.
+	const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/)
 	if (!match) throw new Error('changelog entry without frontmatter')
 	const meta: Record<string, string> = {}
-	for (const line of match[1].split('\n')) {
+	for (const line of match[1].split(/\r?\n/)) {
 		const i = line.indexOf(':')
 		if (i > 0)
 			meta[line.slice(0, i).trim()] = line
@@ -42,7 +45,7 @@ function parse(raw: string, locale: string): Release {
 	}
 	const items: Release['items'] = []
 	let section: Section = 'New'
-	for (const line of match[2].split('\n')) {
+	for (const line of match[2].split(/\r?\n/)) {
 		const heading = line.match(/^##\s+(New|Improved|Fixed)\s*$/)
 		if (heading) {
 			section = heading[1] as Section

@@ -222,3 +222,25 @@ vibe-server intentionally does **not** include:
 Integrations are expected to happen over HTTP.
 
 This keeps vibe-server small, predictable, and easy to embed.
+
+---
+
+## Windows on ARM64 backend notes 🦾
+
+Verified on a Snapdragon dev device (contract: `plans/windows-arm-support/`):
+
+- **CPU backend is NEON by construction.** AArch64 makes NEON the baseline SIMD,
+  so the generic `ggml-cpu.lib` build compiles ggml's `src/ggml-cpu/arch/arm/`
+  kernels and runs everywhere; there are no AVX-style CPU variants to select
+  between (unlike x86_64's hsw/x64/sse). `ggml-rs-sys/build.rs` links plain
+  `ggml-cpu` on non-x86_64.
+- **Toolchain**: ggml refuses MSVC on ARM, so the libs build with clang-cl +
+  Ninja through Kitware's native ARM64 cmake (`chore build-libs` encodes this;
+  see `server/docs/BUILDING.md`). `GGML_OPENMP=OFF` — the shipping sidecar has no
+  OpenMP runtime dependency.
+- **Correctness evidence**: whisper-tiny transcription of
+  `server/fixtures/single.wav` on the ARM64 build is byte-identical to the x64
+  server (text and word timestamps), with and without the VAD model.
+- **Links**: `advapi32` on Windows (ggml-cpu reads the CPU brand from the
+  registry); `ggml-vulkan` on x86_64 Windows only — WoA is the CPU baseline
+  (Vulkan on WoA is unverified and out of scope for the first release).

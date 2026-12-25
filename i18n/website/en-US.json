@@ -78,6 +78,8 @@
 	"which-mac": "Pick the build for your Mac. Not sure? Apple menu → About This Mac shows the chip.",
 	"apple-silicon-hint": "M1, M2, M3, M4 and newer",
 	"intel-hint": "Intel Macs, 2020 and earlier",
+	"windows-arm64-note": "On Windows 11 with an ARM64 chip (Snapdragon X Elite etc.)?",
+	"windows-arm64-download": "Download the native ARM64 build",
 	"models": "Models",
 	"modelsTitle": "Pick the model for your language",
 	"modelsLead": "Every model runs on your own computer. Open one in Vibe and it installs itself.",

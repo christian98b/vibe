@@ -43,6 +43,38 @@ AVX2 is compiled into every ggml CPU kernel, so one build cannot serve a CPU wit
 
 `libs/patches/` holds fixes ggml has not taken yet; `chore build-libs` applies every `*.patch` there after the checkout. Each patch starts with a note saying what it is for and where upstream stands. When a bumped tag already carries a fix, `git apply` fails the build: delete the patch.
 
+## Windows on ARM64 (aarch64-pc-windows-msvc)
+
+Verified end to end on a Snapdragon dev device; research notes and the port
+contract live in `plans/windows-arm-support/app_spec.txt`.
+
+- **Prerequisites**: Rust with the `aarch64-pc-windows-msvc` target, chore, and
+  LLVM (`winget install -e --id LLVM.LLVM`) for `clang-cl`. ggml refuses MSVC on
+  ARM ("MSVC is not supported for ARM, use clang") and `ring` needs clang too, so
+  cargo builds set `CC_aarch64_pc_windows_msvc=clang-cl` and
+  `CXX_aarch64_pc_windows_msvc=clang-cl`. No Vulkan SDK is needed (see below).
+- **`chore build-libs`** runs on WoA and produces
+  `ggml-libs-windows-aarch64-msvc.tar.gz`. It configures ggml with clang-cl +
+  Ninja (`GGML_NATIVE=OFF`, `GGML_VULKAN=OFF`, `GGML_OPENMP=OFF`) through
+  Kitware's native ARM64 cmake, which the task downloads itself (pinned by
+  sha256, cached under `target/`) — the pip/uv cmake is x64-emulated on WoA and
+  reports `CMAKE_SYSTEM_PROCESSOR=AMD64`, which makes ggml compile x86 sources
+  into the ARM64 build. The archive carries one generic `ggml-cpu.lib`: NEON is
+  the AArch64 baseline, so there are no AVX-style variants like x86_64's
+  hsw/x64/sse, and no `ggml-vulkan.lib` (CPU baseline, see below).
+- **`chore fetch-libs`** prints platform `windows-aarch64-msvc` and downloads the
+  published bundle once `chore upload-libs` has published it (pending). Until
+  then, run `chore build-libs` and extract the archive's `lib/` into `libs/lib/`.
+- **Known gaps, all handled in the recipe**: MSVC refuses ARM (clang-cl instead);
+  OpenMP stays off (the OpenMP libs leave `__kmpc_`/`omp_` symbols nothing
+  provides at vibe-server link time, and the sidecar must not depend on a libomp
+  runtime DLL); `ggml-rs-sys/build.rs` links `advapi32` on Windows because
+  ggml-cpu reads the CPU brand string from the registry; the configure passes
+  `-DCMAKE_RC_COMPILER=llvm-rc` because cmake looks next to clang-cl for
+  lld-link/llvm-mt but not for the resource compiler; Vulkan stays off — the
+  loader exists on WoA but there is no SDK and the Adreno backend is unverified,
+  so `ggml-rs-sys/build.rs` links `ggml-vulkan` on x86_64 Windows only.
+
 ## Bumping ggml
 
 1. Update the tag in `libs/ggml-version`

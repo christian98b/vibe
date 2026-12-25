@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { ask, open } from '@tauri-apps/plugin-dialog'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { platform } from '@tauri-apps/plugin-os'
+import { arch, platform } from '@tauri-apps/plugin-os'
 import { useEffect, useRef, useState } from 'react'
 import { m } from '~/paraglide/messages.js'
 import { toast } from 'sonner'
@@ -105,6 +105,7 @@ export function viewModel() {
 	const [corruptModels, setCorruptModels] = useState<InstalledModel[]>([])
 	const [appVersion, setAppVersion] = useState('')
 	const [appVersionNumber, setAppVersionNumber] = useState('')
+	const [appArch, setAppArch] = useState('')
 	const [defaultProjectsPath, setDefaultProjectsPath] = useState<string>('')
 	const preference = usePreferenceProvider()
 	const listenersRef = useRef<UnlistenFn[]>([])
@@ -169,6 +170,7 @@ export function viewModel() {
 			const prettyVersion = await getPrettyVersion()
 			setAppVersion(prettyVersion)
 			setAppVersionNumber(await getVersionNumber())
+			setAppArch(arch())
 		} catch (e) {
 			console.error(e)
 		}
@@ -421,6 +423,7 @@ export function viewModel() {
 		redownloadModel,
 		appVersion,
 		appVersionNumber,
+		appArch,
 		reportIssue,
 		loadModels,
 		selectModel,

@@ -181,7 +181,7 @@ export default function SettingsPage({ setVisible, scrollTo }: SettingsPageProps
 									type="button"
 									onClick={() => openUrl(config.changelogURL(vm.appVersionNumber))}
 									className="group flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 transition-colors hover:text-foreground">
-									<span className="truncate">{vm.appVersion}</span>
+									<span className="truncate">{vm.appVersion} · {vm.appArch}</span>
 									<ArrowUpRight
 										aria-hidden="true"
 										className="h-3 w-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-100"

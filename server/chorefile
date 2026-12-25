@@ -62,6 +62,15 @@ task package-release binary goos goarch out {
 	} else if $2 == windows && $3 == amd64 {
 		url=gh://GyanD/codexffmpeg/9.0.2/ffmpeg-9.0.2-essentials_build.zip
 		sum=60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba
+	} else if $2 == windows && $3 == arm64 {
+		# GyanD publishes no arm64 build; FFmpeg-Builds (BtbN) does. GPL matches the
+		# amd64 essentials build's license posture. The dated autobuild tag is
+		# immutable (unlike the rolling `latest`), and this exact build
+		# (N-130659-g2e805fa820) is what the WoA port verified natively. Like the
+		# macOS branches, the first publish should re-point this at a project-owned
+		# release asset so the pin survives upstream.
+		url=https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-24-14-01/ffmpeg-N-130659-g2e805fa820-winarm64-gpl.zip
+		sum=8870972a01ae8b8ed0f4cf1b542113a666b7db2eb0e0f56299791992761acd3f
 	} else { fail "unsupported target for ffmpeg URL: $2/$3" }
 
 	download $url $stage/$pack --timeout 180 --sha256 $sum
