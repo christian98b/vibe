@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import bundled from '../../../website/public/models.json'
+import tauriConf from '../../src-tauri/tauri.conf.json'
 import {
 	catalogFilename,
 	catalogLanguages,
@@ -194,6 +195,13 @@ describe('supportedModels', () => {
 
 	it('hides gated models until the app version is known', () => {
 		expect(ids('')).toEqual(['whisper-large-v3-turbo', 'whisper-large-v3-turbo-he'])
+	})
+
+	it('offers the bundled Cohere model to the app version that ships its engine', () => {
+		const catalog = normalizeCatalog(bundled)
+		const offered = supportedModels(catalog?.models ?? [], tauriConf.version).map((model) => model.id)
+		expect(offered).toContain('cohere-transcribe-2')
+		expect(offered).not.toContain('cohere-transcribe-2-nano')
 	})
 })
 

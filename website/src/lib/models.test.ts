@@ -100,7 +100,6 @@ suite('grouping', () => {
 			'parakeet-tdt-0.6b-v3',
 			'orukeet-0.6b',
 			'nemotron-3.5-asr-streaming-0.6b',
-			'cohere-transcribe-2-nano',
 			'cohere-transcribe-2'
 		])
 		expect(ids(rest)).toEqual(['whisper-tiny'])

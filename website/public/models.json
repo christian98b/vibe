@@ -646,47 +646,6 @@
 			}
 		},
 		{
-			"id": "cohere-transcribe-2-nano",
-			"name": "Cohere Transcribe 2 Nano",
-			"languages": [
-				"ar",
-				"de",
-				"el",
-				"en",
-				"es",
-				"fr",
-				"it",
-				"ja",
-				"ko",
-				"nl",
-				"pl",
-				"pt",
-				"vi",
-				"zh"
-			],
-			"tags": [
-				"fast",
-				"dictation"
-			],
-			"publisher": {
-				"name": "Cohere",
-				"url": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano"
-			},
-			"license": "Apache-2.0",
-			"url": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/main/cohere-transcribe-2.0-nano-Q4_K_M.gguf",
-			"size": 334728224,
-			"sha256": "96685bb54510d43e6cd7c729d02931a232466721cc4de3cec5d5d4f3438bcf81",
-			"minAppVersion": "3.5.0",
-			"description": {
-				"en-US": "Small and fast, for 14 languages, with word-level times.",
-				"de-DE": "Klein und schnell, für 14 Sprachen, mit Wort-Zeitstempeln.",
-				"es-ES": "Pequeño y rápido, para 14 idiomas, con tiempos por palabra.",
-				"fr-FR": "Petit et rapide, pour 14 langues, avec les temps par mot.",
-				"ja-JP": "小さく高速。14言語に対応し、単語単位の時刻が付きます。",
-				"zh-CN": "小巧快速，支持 14 种语言，并提供词级时间戳。"
-			}
-		},
-		{
 			"id": "cohere-transcribe-2",
 			"name": "Cohere Transcribe 2",
 			"languages": [
