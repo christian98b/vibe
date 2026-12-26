@@ -21,6 +21,25 @@ pub(crate) fn text_from_words<'a>(words: impl IntoIterator<Item = &'a Word>, no_
     text
 }
 
+/// Gives every word the leading space the region's text separates it by, so
+/// concatenating the word texts rebuilds that text. That is the shape the
+/// server expects of every engine's words — whisper's keep theirs, and its
+/// speaker attribution rebuilds a diarized run's text by joining its words.
+/// A language without word spacing joins its words with nothing, so they
+/// stay as they are.
+pub(crate) fn with_leading_spaces(words: Vec<Word>, no_space: bool) -> Vec<Word> {
+    if no_space {
+        return words;
+    }
+    words
+        .into_iter()
+        .map(|word| Word {
+            text: format!(" {}", word.text),
+            ..word
+        })
+        .collect()
+}
+
 /// Moves a region's words onto the recording's timeline and drops the ones that
 /// cannot be reported: an empty text, or a word that starts at or past the region
 /// end. Words keep the order the head produced them in.
@@ -128,6 +147,21 @@ mod tests {
         assert_eq!(text_from_words(&words, false), "hello world");
         assert_eq!(text_from_words(&words, true), "helloworld");
         assert_eq!(text_from_words(&[], false), "");
+    }
+
+    #[test]
+    fn leading_spaces_make_the_words_spell_the_text() {
+        let words = vec![word(0, 8, "hello"), word(8, 20, "world")];
+        let spaced = with_leading_spaces(words.clone(), false);
+        assert_eq!(spaced[0].text, " hello");
+        let joined = spaced.iter().map(|word| word.text.as_str()).collect::<String>();
+        assert_eq!(joined.trim(), text_from_words(&words, false));
+        // A language without word spacing keeps its words untouched, and they
+        // already spell the text.
+        let untouched = with_leading_spaces(words.clone(), true);
+        assert_eq!(untouched, words);
+        let joined = untouched.iter().map(|word| word.text.as_str()).collect::<String>();
+        assert_eq!(joined, text_from_words(&words, true));
     }
 
     #[test]

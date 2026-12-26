@@ -33,6 +33,19 @@ pub struct Transcription {
     pub words: Vec<Word>,
 }
 
+impl Transcription {
+    /// Builds the region's report from its words: the text joins them the
+    /// language's way, and each word keeps the leading space that join puts
+    /// before it, so concatenating the word texts rebuilds the text. The
+    /// server's speaker attribution splits a diarized segment on its words
+    /// and rebuilds each run's text from them, and relies on that shape.
+    fn from_words(words: Vec<Word>, no_space: bool) -> Transcription {
+        let words = segment::with_leading_spaces(words, no_space);
+        let text = segment::text_from_words(&words, no_space);
+        Transcription { text, words }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct LongFormTranscription {
     pub segments: Vec<Transcription>,
@@ -352,10 +365,7 @@ impl Model {
                 tracing::debug!("{index} words=0 start={} end={}", region.start_sample, region.end_sample);
                 continue;
             }
-            let transcription = Transcription {
-                text: segment::text_from_words(&words, region_no_space),
-                words,
-            };
+            let transcription = Transcription::from_words(words, region_no_space);
             tracing::debug!(
                 "{index} words={} start={} end={}",
                 transcription.words.len(),
@@ -616,5 +626,26 @@ mod tests {
         assert!(!region_no_space(true, false, ""));
         assert!(region_no_space(false, true, "hallo welt"));
         assert!(!region_no_space(false, false, "こんにちは"));
+    }
+
+    #[test]
+    fn a_transcriptions_words_spell_its_text() {
+        let words = || {
+            vec![
+                Word { start: 0, end: 8, text: "hello".into() },
+                Word { start: 8, end: 20, text: "world".into() },
+            ]
+        };
+        // Space-separated: every word carries its leading space, and joining
+        // the word texts rebuilds the text (up to the ends' trimming).
+        let transcription = Transcription::from_words(words(), false);
+        assert_eq!(transcription.text, "hello world");
+        let joined = transcription.words.iter().map(|word| word.text.as_str()).collect::<String>();
+        assert_eq!(joined.trim(), transcription.text);
+        // No word spacing: the words join with nothing, as the text does.
+        let transcription = Transcription::from_words(words(), true);
+        assert_eq!(transcription.text, "helloworld");
+        let joined = transcription.words.iter().map(|word| word.text.as_str()).collect::<String>();
+        assert_eq!(joined, transcription.text);
     }
 }
