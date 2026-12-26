@@ -95,7 +95,13 @@ suite('grouping', () => {
 	it('leads with the multilingual recommendation when the language has none of its own (English)', () => {
 		const { top, first, rest, divider } = modelsFor('en')
 		expect(top?.id).toBe('whisper-large-v3-turbo')
-		expect(ids(first)).toEqual(['whisper-large-v3-turbo', 'parakeet-tdt-0.6b-v3', 'nemotron-3.5-asr-streaming-0.6b'])
+		expect(ids(first)).toEqual([
+			'whisper-large-v3-turbo',
+			'parakeet-tdt-0.6b-v3',
+			'orukeet-0.6b',
+			'nemotron-3.5-asr-streaming-0.6b',
+			'cohere-transcribe-2'
+		])
 		expect(ids(rest)).toEqual(['whisper-tiny'])
 		expect(divider).toBe('every')
 	})

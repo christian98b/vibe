@@ -195,6 +195,15 @@ describe('supportedModels', () => {
 	it('hides gated models until the app version is known', () => {
 		expect(ids('')).toEqual(['whisper-large-v3-turbo', 'whisper-large-v3-turbo-he'])
 	})
+
+	it('gates the bundled Cohere model behind the app version that ships its engine', () => {
+		const catalog = normalizeCatalog(bundled)
+		const offered = (version: string) =>
+			supportedModels(catalog?.models ?? [], version).map((model) => model.id)
+		expect(offered('3.4.0')).not.toContain('cohere-transcribe-2')
+		expect(offered('3.5.0')).toContain('cohere-transcribe-2')
+		expect(offered('3.5.0')).not.toContain('cohere-transcribe-2-nano')
+	})
 })
 
 describe('catalogFilename', () => {

@@ -644,6 +644,47 @@
 				"zh-CN": "支持 35 种语言的流式模型；适合听写。",
 				"zh-HK": "支援 35 種語言的串流模型；適合語音輸入。"
 			}
+		},
+		{
+			"id": "cohere-transcribe-2",
+			"name": "Cohere Transcribe 2",
+			"languages": [
+				"ar",
+				"de",
+				"el",
+				"en",
+				"es",
+				"fr",
+				"it",
+				"ja",
+				"ko",
+				"nl",
+				"pl",
+				"pt",
+				"vi",
+				"zh"
+			],
+			"tags": [
+				"accurate",
+				"dictation"
+			],
+			"publisher": {
+				"name": "Cohere",
+				"url": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0"
+			},
+			"license": "Apache-2.0",
+			"url": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf/resolve/main/cohere-transcribe-2.0-Q4_K_M.gguf",
+			"size": 1404711296,
+			"sha256": "27ce7f9d9a69bf00353e8d69a17a4a79f070fad993a3e836ab76514589da8890",
+			"minAppVersion": "3.5.0",
+			"description": {
+				"en-US": "The larger 2B model for 14 languages; the stronger choice for meetings.",
+				"de-DE": "Das größere 2B-Modell für 14 Sprachen; die stärkere Wahl für Meetings.",
+				"es-ES": "El modelo 2B más grande para 14 idiomas; la opción más sólida para reuniones.",
+				"fr-FR": "Le modèle 2B plus grand pour 14 langues ; le meilleur choix pour les réunions.",
+				"ja-JP": "14言語対応の大型2Bモデル。会議向けの本命です。",
+				"zh-CN": "更大的 2B 模型，支持 14 种语言；会议场景更可靠。"
+			}
 		}
 	],
 	"defaults": {

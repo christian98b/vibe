@@ -33,6 +33,10 @@ pub enum Engine {
         model: Box<zipformer_rs::Model>,
         vad: Option<(String, vad_rs::Vad)>,
     },
+    Cohere {
+        model: Box<cohere_rs::Model>,
+        vad: Option<(String, vad_rs::Vad)>,
+    },
 }
 
 /// The engine a GGUF file belongs to, decided from its metadata alone.
@@ -41,6 +45,7 @@ pub enum GgufModel {
     Nemotron,
     Parakeet,
     Zipformer,
+    Cohere,
 }
 
 /// Whether the file starts with the GGUF magic. Whisper models use the older
@@ -67,8 +72,18 @@ pub fn probe_gguf(path: &str) -> anyhow::Result<(GgufModel, EngineCapabilities)>
         Err(zipformer_rs::Error::UnsupportedArchitecture(architecture)) => architecture,
         Err(err) => return Err(err).context("failed to read GGUF metadata"),
     };
+    // Cohere Transcribe is decided by its own architecture string. The other
+    // Cohere conversions in the wild are a different graph or a different
+    // container, so they fall through to the message below, which names them.
+    if architecture == "cohere_v2" {
+        let info = cohere_rs::Model::metadata(path).context("failed to read GGUF metadata")?;
+        return Ok((
+            GgufModel::Cohere,
+            gguf_capabilities("cohere", info.languages, info.language_detection),
+        ));
+    }
     if architecture != "parakeet" {
-        bail!("unsupported GGUF architecture '{architecture}'; expected parakeet or zipformer2");
+        bail!("{}", unsupported_architecture(&architecture));
     }
     match parakeet_rs::Model::metadata(path) {
         Ok(info) if info.head_kind == "tdt" => {
@@ -112,6 +127,7 @@ impl Engine {
             Self::Nemotron { model, .. } => model.on_gpu(),
             Self::Parakeet { model, .. } => model.on_gpu(),
             Self::Zipformer { model, .. } => model.on_gpu(),
+            Self::Cohere { model, .. } => model.on_gpu(),
         }
     }
 
@@ -133,6 +149,10 @@ impl Engine {
             },
             GgufModel::Zipformer => Self::Zipformer {
                 model: Box::new(zipformer_rs::Model::load_with(path, !options.no_gpu)?),
+                vad: None,
+            },
+            GgufModel::Cohere => Self::Cohere {
+                model: Box::new(cohere_rs::Model::load_with(path, !options.no_gpu)?),
                 vad: None,
             },
         })
@@ -247,6 +267,7 @@ impl Engine {
                 }
             }
             Self::Zipformer { model, vad } => zipformer_transcribe(model, vad, samples, options, callbacks)?,
+            Self::Cohere { model, vad } => cohere_transcribe(model, vad, samples, options, callbacks)?,
         };
         // These engines trim each sentence, where a whisper segment opens with
         // its own space; `TranscribeResult::text` joins on that space.
@@ -268,8 +289,26 @@ impl Engine {
             Self::Zipformer { model, .. } => {
                 gguf_capabilities("zipformer", model.info().languages.clone(), model.info().language_detection)
             }
+            Self::Cohere { model, .. } => {
+                gguf_capabilities("cohere", model.info().languages.clone(), model.info().language_detection)
+            }
         }
     }
+}
+
+/// Cohere Transcribe exists in several incompatible GGUF layouts. A file that
+/// is not `cohere_v2` is not a corrupt download, it is a different container —
+/// say which one, so the user knows what to fetch instead.
+fn unsupported_architecture(architecture: &str) -> String {
+    let hint = match architecture {
+        "cohere_asr" | "cohere_transcribe" => {
+            " (Cohere Transcribe 03-2026 has no word timestamps; take the cohere_v2 build of Cohere Transcribe 2.0)"
+        }
+        "cohere_transcribe_v2" => " (that is the CrispASR container of Cohere Transcribe 2.0; take a cohere_v2 build)",
+        "cohere_asr_v2" => " (that is the llama.cpp split into model + mmproj; take a cohere_v2 build)",
+        _ => "",
+    };
+    format!("unsupported GGUF architecture '{architecture}'; expected parakeet, zipformer2, nemotron or cohere_v2{hint}")
 }
 
 /// The GGUF engines share one shape: each transcribes VAD regions on its own,
@@ -429,6 +468,76 @@ fn zipformer_segment(
         text: transcription.text.clone(),
         no_speech_prob: 0.0,
         words: piece_words(&tokens, |id| tokenizer.piece(id), |ids| tokenizer.decode(ids)),
+    })
+}
+
+fn cohere_transcribe(
+    model: &cohere_rs::Model,
+    vad: &mut Option<(String, vad_rs::Vad)>,
+    samples: &[f32],
+    options: TranscribeOptions,
+    callbacks: StreamCallbacks<'_>,
+) -> anyhow::Result<TranscribeResult> {
+    if options.translate {
+        bail!("Cohere does not support translation");
+    }
+    if options.prompt.is_some() {
+        bail!("Cohere does not support text prompts");
+    }
+    // The model never emits a language token, so auto is a hint of its own
+    // rather than a detection result: `language_detection` stays false.
+    let language = if options.detect_language {
+        "auto"
+    } else {
+        options.language.as_deref().unwrap_or("auto")
+    };
+    let vad = region_vad(vad, options.vad_model_path.as_deref(), "Cohere")?;
+    let StreamCallbacks {
+        mut on_progress,
+        mut on_segment,
+        mut should_abort,
+    } = callbacks;
+    let result = model
+        .transcribe_with(
+            vad,
+            samples,
+            language,
+            || should_abort.as_mut().is_some_and(|callback| callback()),
+            |transcription| {
+                if let (Some(callback), Some(segment)) = (on_segment.as_mut(), cohere_segment(transcription)) {
+                    callback(segment);
+                }
+            },
+            |progress| {
+                if let Some(callback) = on_progress.as_mut() {
+                    callback(progress);
+                }
+            },
+        )
+        .context("Cohere inference failed")?;
+    Ok(TranscribeResult {
+        segments: result.segments.iter().filter_map(cohere_segment).collect(),
+    })
+}
+
+/// Cohere's words already carry their span, so the segment takes its bounds
+/// from the first and last word instead of deriving them from frames.
+fn cohere_segment(transcription: &cohere_rs::Transcription) -> Option<Segment> {
+    let (first, last) = (transcription.words.first()?, transcription.words.last()?);
+    (!transcription.text.is_empty()).then(|| Segment {
+        start: first.start,
+        end: last.end,
+        text: transcription.text.clone(),
+        no_speech_prob: 0.0,
+        words: transcription
+            .words
+            .iter()
+            .map(|word| Word {
+                start: word.start,
+                end: word.end,
+                text: word.text.clone(),
+            })
+            .collect(),
     })
 }
 
@@ -610,6 +719,34 @@ mod tests {
 
         let parakeet = gguf(&[("general.architecture", Value::Text("parakeet"))]);
         let error = probe_gguf(parakeet.path().to_str().unwrap()).unwrap_err();
+        assert!(format!("{error:#}").contains("failed to read GGUF metadata"), "{error:#}");
+    }
+
+    /// Cohere Transcribe ships in four incompatible containers. A user who
+    /// grabbed the wrong one must learn which one it is, not just that the file
+    /// was rejected.
+    #[test]
+    fn foreign_cohere_layouts_are_named_in_the_error() {
+        for (architecture, expected) in [
+            ("cohere_asr", "03-2026"),
+            ("cohere_transcribe", "03-2026"),
+            ("cohere_transcribe_v2", "CrispASR"),
+            ("cohere_asr_v2", "llama.cpp"),
+        ] {
+            let file = gguf(&[("general.architecture", Value::Text(architecture))]);
+            let error = probe_gguf(file.path().to_str().unwrap()).unwrap_err();
+            let message = format!("{error:#}");
+            assert!(
+                message.contains(&format!("unsupported GGUF architecture '{architecture}'")),
+                "{message}"
+            );
+            assert!(message.contains(expected), "{message}");
+        }
+
+        // A cohere_v2 file is routed into the loader, so a header without the
+        // metadata fails there rather than being called unsupported.
+        let incomplete = gguf(&[("general.architecture", Value::Text("cohere_v2"))]);
+        let error = probe_gguf(incomplete.path().to_str().unwrap()).unwrap_err();
         assert!(format!("{error:#}").contains("failed to read GGUF metadata"), "{error:#}");
     }
 
