@@ -293,7 +293,8 @@ jobs:
                   VERSION: ${{ needs.verify.outputs.version }}
               run: |
                   set -euo pipefail
-                  release_id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.id')
+                  # The tags API omits drafts; gh release view resolves their numeric ID.
+                  release_id=$(gh release view "$TAG" --json databaseId --jq '.databaseId')
                   target=$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" --jq '.target_commitish')
                   if [ "$target" != "$SHA" ]; then
                       echo "::error::Draft target $target does not match verified commit $SHA"
