@@ -132,7 +132,9 @@ jobs:
         concurrency:
             group: "pages"
             cancel-in-progress: false
-        runs-on: macos-latest
+        # deploy-pages is platform-independent; macOS arm64 capacity constraints
+        # cancelled this job before it acquired a runner.
+        runs-on: ubuntu-latest
 
         environment:
             name: github-pages
