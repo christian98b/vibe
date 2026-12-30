@@ -19,6 +19,8 @@ defaults:
     working-directory: server
 
 env:
+  # gh needs this to resolve the repo on jobs without a git checkout (publish-release).
+  GH_REPO: ${{ github.repository }}
   VERSION: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.version || github.ref_name }}
 
 jobs:
