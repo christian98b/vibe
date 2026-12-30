@@ -12,11 +12,11 @@
     "declined": "owner decided not to fix; decision and rationale recorded in notes"
   },
   "summary": {
-    "total": 40,
+    "total": 41,
     "must": 10,
     "should": 8,
     "nice": 2,
-    "left_out": 20
+    "left_out": 21
   },
   "fixes": [
     {
@@ -575,9 +575,22 @@
       "status": "done",
       "wave": null,
       "notes": "Discovered during the server-v0.7.0 release: the publish job has no checkout and its gh commands lacked --repo, failing with not a git repository. Both build legs and all uploads had succeeded; the shipped binary was verified to contain the new auth code (VIBE_SERVER_AUTH_TOKEN present)."
+    },
+    {
+      "id": 41,
+      "severity": "left-out",
+      "area": "ci",
+      "title": "website build job cancelled: macos-latest runner never acquired",
+      "files": [
+        ".github/workflows/website.yml"
+      ],
+      "fix": "Moved the build job to ubuntu-latest (commit 8c52ae02), same precedent as the deploy job. Build is a static site build with no macOS dependency; deploy run 52806537034 then succeeded and the 3.5.2 changelog is live in the deployed bundle.",
+      "status": "done",
+      "wave": null,
+      "notes": "Discovered during the 3.5.2 release: three deploy runs failed with build cancelled after 15 minutes queued (runner_id 0, empty steps). Pattern predates the audit session (14:18 failure). Owner comment on the deploy job documents the same macOS capacity flake."
     }
   ],
-  "last_updated": "2026-12-30 (server-v0.7.0 published; app release 3.5.2 tagging next)",
+  "last_updated": "2026-12-30 (releases shipped: server-v0.7.0 + app v3.5.2, website redeployed on Ubuntu)",
   "wave2_open": [],
   "wave3_open": [],
   "resolution": "36 implemented + fix 27 documented = 37 done; fixes 2/2b and 38 declined by owner decision 2026-12-30."
