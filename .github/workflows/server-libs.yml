@@ -22,7 +22,7 @@ jobs:
             windows_lib_flavor: msvc
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - name: Install Vulkan deps (Linux x86_64)
         if: runner.os == 'Linux' && runner.arch == 'X64'

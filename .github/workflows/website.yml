@@ -29,17 +29,19 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Checkout
-              uses: actions/checkout@v4
+              uses: actions/checkout@v5
 
             - name: setup pnpm
-              uses: pnpm/action-setup@v4
+              uses: pnpm/action-setup@v5
               with:
                   package_json_file: handoff/pwa/package.json
 
             - name: setup Node.js
-              uses: actions/setup-node@v4
+              uses: actions/setup-node@v5
               with:
                   node-version: 22
+                  # Opt out of v5's automatic packageManager-field caching; this job had no cache before
+                  package-manager-cache: false
 
             - name: setup Rust
               uses: dtolnay/rust-toolchain@stable
@@ -74,7 +76,7 @@ jobs:
               run: chore pwa /vibe/phone/
 
             - name: Upload phone PWA
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@v6
               with:
                   name: pwa-dist
                   path: handoff/pwa/dist
@@ -85,22 +87,22 @@ jobs:
         runs-on: macos-latest
         steps:
             - name: Checkout
-              uses: actions/checkout@v4
+              uses: actions/checkout@v5
 
             - name: setup pnpm
-              uses: pnpm/action-setup@v4
+              uses: pnpm/action-setup@v5
               with:
                   package_json_file: website/package.json
 
             - name: setup Node.js
-              uses: actions/setup-node@v4
+              uses: actions/setup-node@v5
               with:
                   node-version: 22
                   cache: pnpm
                   cache-dependency-path: website/pnpm-lock.yaml
 
             - name: setup uv
-              uses: astral-sh/setup-uv@v5
+              uses: astral-sh/setup-uv@v7
 
             - name: setup chore
               uses: getchore/setup-chore@v1
@@ -113,7 +115,7 @@ jobs:
                 GH_TOKEN: ${{ github.token }}
 
             - name: Download phone PWA
-              uses: actions/download-artifact@v5
+              uses: actions/download-artifact@v7
               with:
                   name: pwa-dist
                   path: website/dist/phone

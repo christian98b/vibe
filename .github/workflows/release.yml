@@ -32,12 +32,12 @@ jobs:
             tag: ${{ steps.version.outputs.tag }}
             sha: ${{ steps.release_ref.outputs.sha }}
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v5
               with:
                   fetch-depth: 0
 
             - name: setup uv
-              uses: astral-sh/setup-uv@v5
+              uses: astral-sh/setup-uv@v7
 
             - name: Prepare release version
               id: version
@@ -82,12 +82,12 @@ jobs:
                   } >> "$GITHUB_OUTPUT"
 
             - name: setup pnpm
-              uses: pnpm/action-setup@v4
+              uses: pnpm/action-setup@v5
               with:
                   package_json_file: desktop/package.json
 
             - name: setup Node.js
-              uses: actions/setup-node@v4
+              uses: actions/setup-node@v5
               with:
                   node-version: 22
                   cache: pnpm
@@ -222,25 +222,25 @@ jobs:
 
         runs-on: ${{ matrix.platform }}
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v5
               with:
                   ref: ${{ needs.verify.outputs.sha }}
                   fetch-depth: 0
 
             - name: setup pnpm
-              uses: pnpm/action-setup@v4
+              uses: pnpm/action-setup@v5
               with:
                   package_json_file: desktop/package.json
 
             - name: setup Node.js
-              uses: actions/setup-node@v4
+              uses: actions/setup-node@v5
               with:
                   node-version: 22
                   cache: pnpm
                   cache-dependency-path: desktop/pnpm-lock.yaml
 
             - name: setup uv
-              uses: astral-sh/setup-uv@v5
+              uses: astral-sh/setup-uv@v7
 
             - name: setup chore
               uses: getchore/setup-chore@v1

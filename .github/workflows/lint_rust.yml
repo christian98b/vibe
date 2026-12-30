@@ -24,7 +24,7 @@ jobs:
         runs-on: macos-latest
 
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v5
 
             - name: install Rust stable and rustfmt
               uses: dtolnay/rust-toolchain@stable
@@ -38,18 +38,18 @@ jobs:
         runs-on: macos-latest
 
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v5
             - name: install Rust stable and clippy
               uses: dtolnay/rust-toolchain@stable
               with:
                   components: clippy
             - name: setup pnpm
-              uses: pnpm/action-setup@v4
+              uses: pnpm/action-setup@v5
               with:
                   package_json_file: desktop/package.json
 
             - name: setup Node.js
-              uses: actions/setup-node@v4
+              uses: actions/setup-node@v5
               with:
                   node-version: 22
                   cache: pnpm
