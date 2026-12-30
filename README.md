@@ -8,7 +8,11 @@
   </a>
 </p>
 
-<h1 align="center">Vibe - Transcribe on your own!</h1>
+<h1 align="center">Vibe Enhanced - Transcribe on your own!</h1>
+
+<p align="center">
+  <strong>Vibe Enhanced is a fork of <a href="https://github.com/thewh1teagle/vibe">Vibe</a>, maintained at <a href="https://github.com/christian98b/vibe">christian98b/vibe</a>.</strong>
+</p>
 
 <p align="center">
   <strong>⌨️ Transcribe audio and video right on your device</strong>
