@@ -20,10 +20,10 @@ an x64 app is never offered the ARM64 build and vice versa.
 
 No endpoint change was needed: `plugins.updater.endpoints` in `tauri.conf.json` points at the
 channel files, which are architecture-independent — the key is resolved inside the file. The ARM64
-keys appear when a release with an ARM64 leg is merged into the channels (`scripts/channel.py`
-copies the release's `latest.json` verbatim). Until then the files have no ARM64 entries: an ARM64
-app with nothing newer sees no update, and one facing a newer version without an ARM64 key gets a
-single rate-limited failed check rather than the wrong architecture's build.
+keys appear when a dual-architecture release is merged into the channels
+(`scripts/channel.py` copies the release's `latest.json` verbatim). The release legs
+run sequentially so `tauri-action` merges both architectures into that file. A channel
+without the running architecture's key still never offers the other architecture's build.
 
 ## How the app updates
 

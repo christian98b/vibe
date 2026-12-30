@@ -59,12 +59,16 @@ contract live in `plans/windows-arm-support/app_spec.txt`.
   Kitware's native ARM64 cmake, which the task downloads itself (pinned by
   sha256, cached under `target/`) — the pip/uv cmake is x64-emulated on WoA and
   reports `CMAKE_SYSTEM_PROCESSOR=AMD64`, which makes ggml compile x86 sources
-  into the ARM64 build. The archive carries one generic `ggml-cpu.lib`: NEON is
-  the AArch64 baseline, so there are no AVX-style variants like x86_64's
+  into the ARM64 build. The recipe also passes `--target=aarch64-pc-windows-msvc`
+  to clang-cl explicitly, because the CI runner's LLVM may be x64-emulated, and
+  checks every packaged library's COFF machine with `llvm-readobj` before upload.
+  The archive carries one generic `ggml-cpu.lib`: NEON is the AArch64 baseline, so
+  there are no AVX-style variants like x86_64's
   hsw/x64/sse, and no `ggml-vulkan.lib` (CPU baseline, see below).
 - **`chore fetch-libs`** prints platform `windows-aarch64-msvc` and downloads the
-  published bundle once `chore upload-libs` has published it (pending). Until
-  then, run `chore build-libs` and extract the archive's `lib/` into `libs/lib/`.
+  bundle from the release printed by `chore libs-tag`. If that asset is missing,
+  publish it with `chore upload-libs` first; for a local build, run
+  `chore build-libs` and extract the archive's `lib/` into `libs/lib/` instead.
 - **Known gaps, all handled in the recipe**: MSVC refuses ARM (clang-cl instead);
   OpenMP stays off (the OpenMP libs leave `__kmpc_`/`omp_` symbols nothing
   provides at vibe-server link time, and the sidecar must not depend on a libomp
@@ -87,13 +91,11 @@ contract live in `plans/windows-arm-support/app_spec.txt`.
 
 ## Releasing binaries
 
-`Release vibe-server` workflow builds and uploads Rust `vibe-server` binaries for:
-
-- Linux: `amd64`, `arm64`
-- macOS: Apple Silicon and Intel
-- Windows: `amd64`
-
-On macOS it then checks the finished binary: no weak import outside a short allowlist (an API newer than the deployment target links weakly and crashes at the first call on an older system), a minimum OS no higher than the libraries' 12.0, and no Metal framework in the Intel build, which runs on the CPU.
+`Release Server` builds and uploads Rust `vibe-server` binaries for Windows `amd64`
+and `arm64`, including the FFmpeg bundles. This fork intentionally has no macOS or
+Linux release legs. The Ubuntu app-verification job still needs
+`vibe-server-linux-amd64`; mirror that one binary from the previous server release
+into each new server release before requesting an app build.
 
 It also injects the CLI version at build time via environment variables:
 
@@ -103,5 +105,5 @@ VIBE_SERVER_VERSION=<tag> VIBE_SERVER_COMMIT=<sha> cargo build -p vibe-server --
 
 You can run releases in two ways:
 
-1. Push a tag like `v0.1.0` (workflow trigger: `push tags: v*`)
-2. Manual dispatch with input `version` (example: `v0.1.0`)
+1. Push a tag like `server-v0.7.0` (workflow trigger: `push tags: server-v*`)
+2. Manual dispatch with input `version` (example: `server-v0.7.0`)

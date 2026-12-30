@@ -42,7 +42,10 @@ Snapdragon device, full port contract and research notes in
 - **Native ARM64 cmake** for the ggml libs: the pip/uv cmake is x64-emulated on WoA and
   reports `CMAKE_SYSTEM_PROCESSOR=AMD64`, which makes ggml compile x86 arch sources
   into the ARM64 build (duplicate symbols at link). Use Kitware's
-  `cmake-<ver>-windows-arm64.zip` from the CMake releases.
+  `cmake-<ver>-windows-arm64.zip` from the CMake releases. On CI, LLVM may also be
+  x64-emulated even on `windows-11-arm`; `libs.chore` therefore passes
+  `--target=aarch64-pc-windows-msvc` explicitly and checks every packaged library
+  with `llvm-readobj`, so a wrong-architecture archive fails before upload.
 - **Native ARM64 chore**: the install script fetches the x64 build when run from an
   emulated shell. Grab `chore-aarch64-pc-windows-msvc.zip` from the getchore release
   instead, so `$ARCH` and `platform-id` report arm64 (`windows-aarch64-msvc`).
@@ -61,11 +64,11 @@ Snapdragon device, full port contract and research notes in
   native-cmake recipe below, which `chore build-libs` encodes.
 - **Sidecars**: `chore setup aarch64-pc-windows-msvc` maps to
   `vibe-server-windows-arm64-with-ffmpeg.zip` in the server release pinned by
-  `.server-version`. Until that asset is published the fetch 404s; meanwhile
-  stage the sidecars from in-tree builds (`chore server-build
-  aarch64-pc-windows-msvc` once the ggml bundle is published, or copy a locally
-  built `vibe-server.exe` plus a winarm64 ffmpeg into `desktop/src-tauri/binaries/`
-  under their triple names, as the port sessions did). The ffmpeg inside that
+  `.server-version`. A 404 means that pinned release does not carry the asset yet;
+  publish it before building, or stage the sidecars from in-tree builds
+  (`chore server-build aarch64-pc-windows-msvc` once the ggml bundle is published,
+  or copy a locally built `vibe-server.exe` plus a winarm64 ffmpeg into
+  `desktop/src-tauri/binaries/` under their triple names). The ffmpeg inside that
   asset is pinned in `server/chorefile` `package-release`: FFmpeg-Builds (BtbN)
   winarm64 GPL at the immutable `autobuild-2026-12-24-14-01` tag, sha256-pinned
   (GyanD, the amd64 source, publishes no arm64 build; GPL matches the amd64
@@ -173,9 +176,11 @@ workspace tests. If the version changed, it commits and pushes the bump to `main
 only after those tests pass.
 
 The workflow creates a draft prerelease targeted at that verified commit. The
-Windows x64 job uploads the installer, updater artifacts and `latest.json` to the
-draft. Only after that job succeeds does the final job publish it; GitHub then
-creates the real `v<version>` tag at the verified SHA. Immediately before
+Windows x64 and ARM64 jobs run sequentially and upload their installers, updater
+artifacts and architecture entries to `latest.json` in the draft. Serializing the
+legs lets `tauri-action` merge both architectures without concurrent updates to the
+same asset. Only after both jobs succeed does the final job publish the release;
+GitHub then creates the real `v<version>` tag at the verified SHA. Immediately before
 publishing, it rechecks `main` and leaves the draft unpublished if a newer version
 has landed. The `release-v<version>` request tag remains on the original commit,
 while the real release tag includes any version bump. Existing tags and releases
