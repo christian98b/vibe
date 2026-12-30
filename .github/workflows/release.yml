@@ -208,6 +208,9 @@ jobs:
             contents: write
         strategy:
             fail-fast: false
+            # tauri-action merges the previous leg's latest.json. Serialize the legs so
+            # ARM cannot read and replace that asset concurrently with the x64 upload.
+            max-parallel: 1
             matrix:
                 include:
                     - platform: "windows-latest"
