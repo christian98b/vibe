@@ -17,7 +17,7 @@ from pathlib import Path
 import httpx
 
 RELEASES_PATH = Path(__file__).resolve().parent.parent / "website/src/lib/latest_release.json"
-OWNER = "thewh1teagle"
+OWNER = "christian98b"
 REPO = "vibe"
 # "arm64-setup" was blacklisted preemptively when no release shipped a Windows ARM64
 # installer; the Windows-on-ARM64 port now produces vibe_<version>_arm64-setup.exe, so the

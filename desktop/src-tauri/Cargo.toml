@@ -4,7 +4,7 @@ version = "0.0.6"
 description = "Vibe"
 authors = ["@thewh1teagle"]
 license = "MIT"
-repository = "https://github.com/thewh1teagle/vibe"
+repository = "https://github.com/christian98b/vibe"
 edition = "2021"
 
 [build-dependencies]

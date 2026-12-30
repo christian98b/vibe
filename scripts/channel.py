@@ -25,7 +25,7 @@ from pathlib import Path
 import httpx
 
 CHANNELS_DIR = Path(__file__).resolve().parent.parent / "website/public/updater"
-MANIFEST_URL = "https://github.com/thewh1teagle/vibe/releases/download/v{version}/latest.json"
+MANIFEST_URL = "https://github.com/christian98b/vibe/releases/download/v{version}/latest.json"
 
 
 def version_key(version: str) -> tuple[int, ...]:

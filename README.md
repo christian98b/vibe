@@ -1,5 +1,5 @@
 <p align="center">
-  <a target="blank" href="https://github.com/thewh1teagle/vibe">
+  <a target="blank" href="https://github.com/christian98b/vibe">
     <img
         width="96px"
         alt="Vibe logo"
@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a target="_blank" href="https://thewh1teagle.github.io/vibe/">
+  <a target="_blank" href="https://christian98b.github.io/vibe/">
     🔗 Download Vibe
   </a>
     &nbsp; | &nbsp; Give it a Star ⭐ | &nbsp;
@@ -32,7 +32,7 @@
 ## Screenshots
 
 <p align="center">
-	<a target="_blank" href="https://thewh1teagle.github.io/vibe/">
+	<a target="_blank" href="https://christian98b.github.io/vibe/">
     	<img width=720 src="./design/app-preview-light.png">
 	</a>
 </p>
@@ -79,7 +79,7 @@
 
 Get started with local development [here](docs/BUILDING.md).
 
-Ideas, bug reports and translation fixes are welcome — please [open an issue](https://github.com/thewh1teagle/vibe/issues).
+Ideas, bug reports and translation fixes are welcome — please [open an issue](https://github.com/christian98b/vibe/issues).
 Pull requests are limited to a few collaborators. See [CONTRIBUTE.md](CONTRIBUTE.md).
 
 # Community
@@ -96,7 +96,7 @@ See the [translation guide](docs/TRANSLATIONS.md).
 
 # Docs 📄
 
-see [Vibe Docs](https://github.com/thewh1teagle/vibe/tree/main/docs)
+see [Vibe Docs](https://github.com/christian98b/vibe/tree/main/docs)
 
 # I want to know more!
 
@@ -104,11 +104,11 @@ Medium [post](https://medium.com/@thewh1teagle/creating-vibe-multilingual-audio-
 
 # Issue report
 
-You can open [new issue](https://github.com/thewh1teagle/vibe/issues/new?assignees=octocat&labels=bug&projects=&template=bug_report.yaml&title=[Short+title]) and it's recommend to check [DEBUG.md](docs/DEBUG.md) first.
+You can open [new issue](https://github.com/christian98b/vibe/issues/new?assignees=octocat&labels=bug&projects=&template=bug_report.yaml&title=[Short+title]) and it's recommend to check [DEBUG.md](docs/DEBUG.md) first.
 
 # Privacy Policy 🔒
 
-Your privacy is important to us. Please review our [Privacy Policy](http://thewh1teagle.github.io/vibe/?action=open-privacy-policy) to understand how we handle your data.
+Your privacy is important to us. Please review our [Privacy Policy](https://christian98b.github.io/vibe/?action=open-privacy-policy) to understand how we handle your data.
 
 # Credits
 

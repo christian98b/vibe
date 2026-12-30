@@ -1,19 +1,208 @@
 name: Release
 
 on:
+    push:
+        tags:
+            - "release-v*"
     workflow_dispatch:
         inputs:
             sign-windows:
                 description: 'Sign Windows binaries via remote YubiKey'
                 type: boolean
                 default: false
-            sign-macos:
-                description: 'Sign and notarize macOS binaries with Apple Developer ID'
-                type: boolean
-                default: false
+
+env:
+    GH_REPO: ${{ github.repository }}
+    # Updater artifacts are always signed. Authenticode is opt-in for tag and manual runs.
+    SIGN_WINDOWS: ${{ inputs.sign-windows || vars.VIBE_SIGN_WINDOWS == 'true' }}
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: false
 
 jobs:
+    verify:
+        name: Version and tests
+        timeout-minutes: 120
+        runs-on: ubuntu-22.04
+        permissions:
+            contents: write
+        outputs:
+            version: ${{ steps.version.outputs.version }}
+            tag: ${{ steps.version.outputs.tag }}
+            sha: ${{ steps.release_ref.outputs.sha }}
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0
+
+            - name: setup uv
+              uses: astral-sh/setup-uv@v5
+
+            - name: Prepare release version
+              id: version
+              shell: bash
+              env:
+                  EVENT_NAME: ${{ github.event_name }}
+                  REQUEST_TAG: ${{ github.ref_name }}
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  set -euo pipefail
+                  if [ "$EVENT_NAME" = "push" ]; then
+                      if [[ ! "$REQUEST_TAG" =~ ^release-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                          echo "::error::Expected a release-vX.Y.Z tag on main, got $REQUEST_TAG"
+                          exit 1
+                      fi
+                      version="${REQUEST_TAG#release-v}"
+                      git fetch origin +main:refs/remotes/origin/main
+                      if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+                          echo "::error::$REQUEST_TAG must point at the current origin/main tip"
+                          exit 1
+                      fi
+                      existing=$(git ls-remote --tags origin "refs/tags/v$version")
+                      if [ -n "$existing" ]; then
+                          echo "::error::v$version already exists; refusing to replace a release tag"
+                          exit 1
+                      fi
+                      if gh release view "v$version" --json id >/dev/null 2>&1; then
+                          echo "::error::v$version already has a draft or published release; resolve it before retrying"
+                          exit 1
+                      fi
+                      uv run scripts/app_version.py "$version"
+                  else
+                      version=$(python3 -c 'import json; print(json.load(open("desktop/src-tauri/tauri.conf.json"))["version"])')
+                  fi
+                  if [ ! -f "i18n/changelog/$version.md" ]; then
+                      echo "::error::i18n/changelog/$version.md is missing; write the release notes before tagging"
+                      exit 1
+                  fi
+                  {
+                      echo "version=$version"
+                      echo "tag=v$version"
+                  } >> "$GITHUB_OUTPUT"
+
+            - name: setup pnpm
+              uses: pnpm/action-setup@v4
+              with:
+                  package_json_file: desktop/package.json
+
+            - name: setup Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: pnpm
+                  cache-dependency-path: desktop/pnpm-lock.yaml
+
+            - name: setup chore
+              uses: getchore/setup-chore@v1
+              with:
+                  version: v1.6.0
+
+            - name: Rust cache
+              uses: swatinem/rust-cache@v2
+
+            - name: Install Rust stable
+              uses: dtolnay/rust-toolchain@stable
+
+            - name: Install root dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Install frontend dependencies
+              run: pnpm install --frozen-lockfile
+              working-directory: ./desktop
+
+            - name: Install website dependencies
+              run: pnpm install --frozen-lockfile
+              working-directory: ./website
+
+            - name: Generate desktop translation types
+              run: pnpm i18n:generate
+              working-directory: ./desktop
+
+            - name: Generate website translation types
+              run: pnpm i18n:generate
+              working-directory: ./website
+
+            - name: Install Linux build dependencies
+              run: chore linux-deps
+
+            - name: Fetch the sidecars
+              run: chore setup
+
+            - name: Test the version updater
+              run: uv run scripts/app_version_test.py
+
+            - name: Check types
+              run: chore check-types
+
+            - name: Check translations
+              run: chore check-i18n
+
+            - name: Run frontend tests
+              run: chore test
+
+            - name: Run Rust tests
+              run: cargo test --workspace -- --nocapture
+
+            - name: Commit and push the version bump
+              if: github.event_name == 'push'
+              shell: bash
+              env:
+                  VERSION: ${{ steps.version.outputs.version }}
+              run: |
+                  set -euo pipefail
+                  base=$(git rev-parse HEAD)
+                  git fetch origin +main:refs/remotes/origin/main
+                  if [ "$(git rev-parse origin/main)" != "$base" ]; then
+                      echo "::error::main advanced during tests; move the request tag to current origin/main and retry"
+                      exit 1
+                  fi
+                  changes=$(git status --porcelain --untracked-files=no)
+                  if [ -z "$changes" ]; then
+                      echo "Version $VERSION is already in the tagged source"
+                      exit 0
+                  fi
+                  if [ "$changes" != " M desktop/src-tauri/tauri.conf.json" ]; then
+                      echo "::error::Unexpected tracked changes after the tests:"
+                      echo "$changes"
+                      exit 1
+                  fi
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  git add -- desktop/src-tauri/tauri.conf.json
+                  git commit -m "Bump version to $VERSION"
+                  git push origin HEAD:main
+
+            - name: Record the release source
+              id: release_ref
+              run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+    create-draft:
+        name: Create draft release
+        needs: verify
+        runs-on: ubuntu-22.04
+        permissions:
+            contents: write
+        steps:
+            - name: Create the draft at the verified commit
+              shell: bash
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  TAG: ${{ needs.verify.outputs.tag }}
+                  SHA: ${{ needs.verify.outputs.sha }}
+                  VERSION: ${{ needs.verify.outputs.version }}
+              run: |
+                  set -euo pipefail
+                  gh release create "$TAG" \
+                      --target "$SHA" \
+                      --draft \
+                      --prerelease \
+                      --latest=false \
+                      --title "$TAG" \
+                      --notes "Release notes: https://christian98b.github.io/vibe/changelog/$VERSION"
+
     publish-tauri:
+        needs: [verify, create-draft]
         timeout-minutes: 120
         permissions:
             contents: write
@@ -21,18 +210,6 @@ jobs:
             fail-fast: false
             matrix:
                 include:
-                    - platform: "macos-latest"
-                      args: "--target aarch64-apple-darwin"
-                      target_triple: "aarch64-apple-darwin"
-                    - platform: "macos-latest"
-                      args: "--target x86_64-apple-darwin"
-                      target_triple: "x86_64-apple-darwin"
-                    - platform: "ubuntu-22.04"
-                      args: "--target x86_64-unknown-linux-gnu"
-                      target_triple: "x86_64-unknown-linux-gnu"
-                    - platform: "ubuntu-22.04-arm"
-                      args: "--target aarch64-unknown-linux-gnu"
-                      target_triple: "aarch64-unknown-linux-gnu"
                     - platform: "windows-latest"
                       args: "--target x86_64-pc-windows-msvc"
                       target_triple: "x86_64-pc-windows-msvc"
@@ -40,6 +217,9 @@ jobs:
         runs-on: ${{ matrix.platform }}
         steps:
             - uses: actions/checkout@v4
+              with:
+                  ref: ${{ needs.verify.outputs.sha }}
+                  fetch-depth: 0
 
             - name: setup pnpm
               uses: pnpm/action-setup@v4
@@ -66,35 +246,13 @@ jobs:
 
             - name: Install Rust stable
               uses: dtolnay/rust-toolchain@stable
-              with:
-                  # Those targets are only used on macos runners so it's in an `if` to slightly speed up windows and linux builds.
-                  targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
             - name: Install frontend dependencies
               run: pnpm install
               working-directory: ./desktop
 
-            - name: Install Linux build dependencies
-              if: runner.os == 'Linux'
-              run: chore linux-deps
-
-            - name: Require release notes for this version
-              shell: bash
-              run: |
-                  version=$(python3 -c 'import json; print(json.load(open("desktop/src-tauri/tauri.conf.json"))["version"])')
-                  test -f "i18n/changelog/$version.md" || { echo "::error::i18n/changelog/$version.md is missing; write the release notes before releasing"; exit 1; }
             - name: Fetch the sidecars for ${{ matrix.target_triple }}
               run: chore setup ${{ matrix.target_triple }}
-
-            - name: Setup macOS signing env
-              if: matrix.platform == 'macos-latest' && inputs.sign-macos
-              run: |
-                  echo "APPLE_CERTIFICATE=${{ secrets.APPLE_CERTIFICATE }}" >> "$GITHUB_ENV"
-                  echo "APPLE_CERTIFICATE_PASSWORD=${{ secrets.APPLE_CERTIFICATE_PASSWORD }}" >> "$GITHUB_ENV"
-                  echo "APPLE_SIGNING_IDENTITY=${{ secrets.APPLE_SIGNING_IDENTITY }}" >> "$GITHUB_ENV"
-                  echo "APPLE_ID=${{ secrets.APPLE_ID }}" >> "$GITHUB_ENV"
-                  echo "APPLE_PASSWORD=${{ secrets.APPLE_PASSWORD }}" >> "$GITHUB_ENV"
-                  echo "APPLE_TEAM_ID=${{ secrets.APPLE_TEAM_ID }}" >> "$GITHUB_ENV"
 
             - name: Build
               uses: tauri-apps/tauri-action@v0
@@ -107,14 +265,50 @@ jobs:
                   APTABASE_APP_KEY: ${{ secrets.APTABASE_APP_KEY }}
                   APTABASE_BASE_URL: ${{ secrets.APTABASE_BASE_URL }}
                   # Windows signing (remote YubiKey sign server)
-                  SIGN_ENABLED: ${{ matrix.platform == 'windows-latest' && inputs.sign-windows && 'true' || 'false' }}
+                  SIGN_ENABLED: ${{ matrix.platform == 'windows-latest' && env.SIGN_WINDOWS == 'true' && 'true' || 'false' }}
                   SIGN_TUNNEL_URL: ${{ secrets.SIGN_TUNNEL_URL }}
                   SIGN_TUNNEL_SECRET: ${{ secrets.SIGN_TUNNEL_SECRET }}
               with:
-                  tagName: v__VERSION__ # the action automatically replaces __VERSION__ with the app version.
-                  releaseName: "v__VERSION__"
-                  releaseBody: "Release notes: https://thewh1teagle.github.io/vibe/changelog/__VERSION__\n\nSigned and notarized on macOS and Windows."
-                  prerelease: true
-                  args: ${{ matrix.args }} ${{ matrix.platform == 'windows-latest' && inputs.sign-windows && '--config src-tauri/tauri.windows.signing.conf.json' || '' }}
+                  # Upload only to the draft; finalize-release publishes it after every leg passes.
+                  tagName: ${{ needs.verify.outputs.tag }}
+                  releaseDraft: true
+                  releaseCommitish: ${{ needs.verify.outputs.sha }}
+                  args: ${{ matrix.args }} ${{ matrix.platform == 'windows-latest' && env.SIGN_WINDOWS == 'true' && '--config src-tauri/tauri.windows.signing.conf.json' || '' }}
                   projectPath: "./desktop"
                   tauriScript: pnpm exec tauri
+
+    finalize-release:
+        name: Publish release
+        needs: [verify, publish-tauri]
+        runs-on: ubuntu-22.04
+        permissions:
+            contents: write
+        steps:
+            - name: Publish the draft and create the verified tag
+              shell: bash
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  TAG: ${{ needs.verify.outputs.tag }}
+                  SHA: ${{ needs.verify.outputs.sha }}
+                  VERSION: ${{ needs.verify.outputs.version }}
+              run: |
+                  set -euo pipefail
+                  release_id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.id')
+                  target=$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" --jq '.target_commitish')
+                  if [ "$target" != "$SHA" ]; then
+                      echo "::error::Draft target $target does not match verified commit $SHA"
+                      exit 1
+                  fi
+                  current=$(gh api "repos/$GITHUB_REPOSITORY/contents/desktop/src-tauri/tauri.conf.json?ref=main" --jq '.content' | base64 -d | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')
+                  python3 - "$VERSION" "$current" <<'PY'
+                  import sys
+
+                  def key(version):
+                      return tuple(int(part) for part in version.split("."))
+
+                  requested, current = sys.argv[1:]
+                  if key(requested) < key(current):
+                      raise SystemExit(f"::error::Refusing to publish {requested} after main advanced to {current}")
+                  PY
+                  gh release edit "$TAG" --draft=false --prerelease --latest=false
+                  gh release view "$TAG" --json url --jq '.url'

@@ -10,7 +10,9 @@
 		"security": {
 			"assetProtocol": {
 				"scope": {
-					"allow": ["**"],
+					"allow": [
+						"**"
+					],
 					"deny": [],
 					"requireLiteralLeadingDot": false
 				},
@@ -40,7 +42,9 @@
 				"object-src": "'none'",
 				"base-uri": "'self'"
 			},
-			"dangerousDisableAssetCspModification": ["style-src"]
+			"dangerousDisableAssetCspModification": [
+				"style-src"
+			]
 		}
 	},
 	"build": {
@@ -51,20 +55,38 @@
 	},
 	"bundle": {
 		"active": true,
-		"targets": ["nsis", "deb", "rpm", "dmg", "app"],
+		"targets": [
+			"nsis",
+			"deb",
+			"rpm",
+			"dmg",
+			"app"
+		],
 		"createUpdaterArtifacts": true,
-		"icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
-		"externalBin": ["binaries/vibe-server"]
+		"icon": [
+			"icons/32x32.png",
+			"icons/128x128.png",
+			"icons/128x128@2x.png",
+			"icons/icon.icns",
+			"icons/icon.ico"
+		],
+		"externalBin": [
+			"binaries/vibe-server"
+		]
 	},
 	"plugins": {
 		"updater": {
-			"pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZFNTJENkIxNTM4NTQxODgKUldTSVFZVlRzZFpTL21VWTBzak1IMTA1ZjdNVHA0MXQ3Y20wa2F2U24zVGl6WUUvTGVoQi8wN1kK",
-			"endpoints": ["https://thewh1teagle.github.io/vibe/updater/stable.json"]
+			"pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY1RjNDNzgzQzgyMzA5MTYKUldRV0NTUElnOGZ6OWM2b2dxMzg2MEhwVDB1N0RscEdleWFtLzdqV2xISE90eGd3NnZMa3B2UVQK",
+			"endpoints": [
+				"https://christian98b.github.io/vibe/updater/stable.json"
+			]
 		},
 		"deep-link": {
 			"mobile": [],
 			"desktop": {
-				"schemes": ["vibe"]
+				"schemes": [
+					"vibe"
+				]
 			}
 		}
 	}

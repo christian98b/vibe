@@ -2,8 +2,8 @@
 
 Vibe updates from two channel files on the website, not from GitHub's latest release:
 
-- `https://thewh1teagle.github.io/vibe/updater/stable.json`
-- `https://thewh1teagle.github.io/vibe/updater/beta.json`
+- `https://christian98b.github.io/vibe/updater/stable.json`
+- `https://christian98b.github.io/vibe/updater/beta.json`
 
 Each is the `latest.json` a release build produced. Everyone is on stable unless they turn on
 Settings → General → Beta updates. The app side is `desktop/src-tauri/src/updater/`.

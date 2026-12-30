@@ -4,7 +4,7 @@ import { defineConfig } from 'vite'
 
 /**
  * The PWA is deployed inside the Vibe website's GitHub Pages artifact, at
- * `https://thewh1teagle.github.io/vibe/phone/`. Nothing in the app may assume
+ * `https://christian98b.github.io/vibe/phone/`. Nothing in the app may assume
  * it lives at the domain root: every runtime URL is rebased on
  * `import.meta.env.BASE_URL`, and the manifest/service worker use relative
  * paths so they resolve against wherever they happen to be served from.

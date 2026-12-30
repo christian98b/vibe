@@ -6,7 +6,7 @@ It runs as a standalone process and exposes an OpenAI-compatible HTTP API, so ot
 
 Think of it as a small, fast, local Whisper server you control.
 
-It is the engine of [Vibe](https://github.com/thewh1teagle/vibe) and lives in this repository under `server/`; it also runs on its own.
+It is the engine of [Vibe](https://github.com/christian98b/vibe) and lives in this repository under `server/`; it also runs on its own.
 
 ---
 
@@ -55,7 +55,7 @@ vibe-server is intentionally simple and predictable, so it can be embedded into 
 
 ### 1. Download a release binary
 
-https://github.com/thewh1teagle/vibe/releases?q=server-v
+https://github.com/christian98b/vibe/releases?q=server-v
 
 ### 2. Download a model
 
@@ -122,4 +122,4 @@ vibe-server is a good fit if you want:
 
 - API reference: /docs
 - OpenAPI schema: /openapi.json
-- Releases: https://github.com/thewh1teagle/vibe/releases?q=server-v
+- Releases: https://github.com/christian98b/vibe/releases?q=server-v

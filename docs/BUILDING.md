@@ -154,12 +154,46 @@ chore check-i18n   # translation coverage against en-US
 
 # Create new release
 
-1. Increment version in `tauri.conf.json` and commit
-2. Run the Release workflow from GitHub Actions (workflow_dispatch)
+1. Add the release notes at `i18n/changelog/<version>.md` and commit them to `main`.
+2. Fetch `main`, tag its current tip with a release request, and push the tag. For
+   example, for version 3.5.0:
 
-It builds `Windows`, `Linux` and `macOS` into a GitHub prerelease, with the
-`latest.json` the updater reads. Users get it only once a channel points at it —
-see [UPDATER.md](UPDATER.md).
+    ```console
+    git fetch origin main
+    git tag release-v3.5.0 origin/main
+    git push origin release-v3.5.0
+    ```
+
+The requested version must be the same as or newer than the version in
+`tauri.conf.json`; downgrades are rejected. The Release workflow checks that the
+request tag points at the current `main` tip, sets `desktop/src-tauri/tauri.conf.json`
+to the requested version, generates the translation types, and runs the
+version-updater tests, type and translation checks, frontend tests, and Rust
+workspace tests. If the version changed, it commits and pushes the bump to `main`
+only after those tests pass.
+
+The workflow creates a draft prerelease targeted at that verified commit. The
+Windows x64 job uploads the installer, updater artifacts and `latest.json` to the
+draft. Only after that job succeeds does the final job publish it; GitHub then
+creates the real `v<version>` tag at the verified SHA. Immediately before
+publishing, it rechecks `main` and leaves the draft unpublished if a newer version
+has landed. The `release-v<version>` request tag remains on the original commit,
+while the real release tag includes any version bump. Existing tags and releases
+are never replaced, and runs for the same request tag are serialized.
+
+If `main` advances before the version push, the workflow stops before creating a
+draft. Move the request tag to the current `origin/main` and retry. If a build leg
+fails, the release stays a draft and no real `v<version>` tag is created. After
+fixing the problem, delete the draft, move the `release-v<version>` request tag to
+the current `origin/main`, and push it again to retry. Do not delete a published
+release as part of a retry.
+
+Updater artifacts are signed on every tag. Authenticode signing is opt-in through
+the `VIBE_SIGN_WINDOWS=true` repository variable or the manual `sign-windows`
+input; without it, Windows may show a SmartScreen warning. Users get the release
+only once an updater channel points at it; channel promotion remains manual — see
+[UPDATER.md](UPDATER.md). For the fork's Pages and release-asset migration, see
+[FORK.md](FORK.md).
 
 # Landing
 

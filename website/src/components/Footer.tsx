@@ -25,7 +25,7 @@ export default function Footer({ onOpenKofi, onOpenPrivacyPolicy }: FooterProps)
 					</Link>
 					<p className="max-w-[36ch] text-start text-sm text-muted-foreground">{m.title()}</p>
 					<div className="flex items-center gap-2">
-						<a className={iconClass} href="https://github.com/thewh1teagle/vibe" target="_blank" rel="noreferrer" aria-label="GitHub">
+						<a className={iconClass} href="https://github.com/christian98b/vibe" target="_blank" rel="noreferrer" aria-label="GitHub">
 							<Github width="16" height="16" />
 						</a>
 						<a className={iconClass} href="https://discord.gg/EcxWSstQN8" target="_blank" rel="noreferrer" aria-label="Discord">
@@ -63,7 +63,7 @@ export default function Footer({ onOpenKofi, onOpenPrivacyPolicy }: FooterProps)
 						<button className={linkClass} onClick={onOpenPrivacyPolicy}>
 							{m['privacy-policy']()}
 						</button>
-						<a className={linkClass} href="https://github.com/thewh1teagle/vibe" target="_blank" rel="noreferrer">
+						<a className={linkClass} href="https://github.com/christian98b/vibe" target="_blank" rel="noreferrer">
 							GitHub
 						</a>
 					</div>

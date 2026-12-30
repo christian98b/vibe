@@ -1,7 +1,7 @@
 [
 	{
 		"title": "Quick Install",
-		"command": "curl -sSf https://thewh1teagle.github.io/vibe/installer.sh | sh -s {tag}"
+		"command": "curl -sSf https://christian98b.github.io/vibe/installer.sh | sh -s {tag}"
 	},
 	{
 		"title": "Yay (Arch Linux)",

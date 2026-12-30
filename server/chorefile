@@ -52,11 +52,11 @@ task package-release binary goos goarch out {
 	sum=""
 	pack=ffmpeg.zip
 	if $2 == darwin && $3 == amd64 {
-		url=gh://thewh1teagle/vibe/server-v0.6.17/vibe-server-darwin-amd64-with-ffmpeg.tar.gz
+		url=gh://christian98b/vibe/server-v0.6.17/vibe-server-darwin-amd64-with-ffmpeg.tar.gz
 		sum=7cc3308fe937f9d6491dd04bf384c71bc9b0a5f8ee33a7ccd3456eb967f05969
 		pack=ffmpeg.tar.gz
 	} else if $2 == darwin && $3 == arm64 {
-		url=gh://thewh1teagle/vibe/server-v0.6.17/vibe-server-darwin-arm64-with-ffmpeg.tar.gz
+		url=gh://christian98b/vibe/server-v0.6.17/vibe-server-darwin-arm64-with-ffmpeg.tar.gz
 		sum=ec5b0bb9864242e17ddde19dcec26bd53e382bc1f78d4e412a972ca1ae87f9e3
 		pack=ffmpeg.tar.gz
 	} else if $2 == windows && $3 == amd64 {

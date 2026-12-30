@@ -10,7 +10,7 @@
 # upload-libs: a release that already exists for another tree means the bump was
 # forgotten. Uncommitted edits are not in the hash, so upload-libs refuses them.
 
-repo=thewh1teagle/vibe
+repo=christian98b/vibe
 ggml_git=https://github.com/ggml-org/ggml.git
 revision=$(read $ROOT/libs/revision)
 
