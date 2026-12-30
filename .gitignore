@@ -52,4 +52,5 @@ tauri-plugin-aptabase/
 # plans/* instead of plans/ so the windows-arm-support contract can be committed.
 plans/*
 !plans/windows-arm-support/
+!plans/audit-fixes/
 *.parquet

@@ -1,8 +1,11 @@
 # Handoff
 
-Sending audio from a phone to a running Vibe, over a direct
-[iroh](https://iroh.computer) connection. No account, no server in the middle —
-Vibe shows a QR code, the phone opens it, and the two talk peer to peer.
+Sending audio from a phone to a running Vibe over an
+[iroh](https://iroh.computer) connection. No account — Vibe shows a QR code, the
+phone opens it, and the two talk peer to peer. Phone traffic rides n0's relay
+servers (browsers cannot hole-punch): the connection is end-to-end encrypted, but
+the relays see metadata, and the desktop endpoint ID is published to pkarr for
+discovery.
 
 | Directory | What it is                                                                 |
 | --------- | -------------------------------------------------------------------------- |

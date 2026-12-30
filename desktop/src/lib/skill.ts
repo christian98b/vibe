@@ -229,7 +229,11 @@ export function withFrontmatter(body: string) {
 
 /** Gather everything the document needs. Throws only when the local API is unreachable. */
 async function skillContext(baseUrl: string): Promise<SkillContext> {
-	const response = await tauriFetch(`${baseUrl}/skill`)
+	// The server gates /skill behind its per-run token; the app's own UI is trusted with it.
+	const token = await invoke<string | null>('get_server_auth_token')
+	const response = await tauriFetch(`${baseUrl}/skill`, {
+		headers: token ? { Authorization: `Bearer ${token}` } : {},
+	})
 	const paths = await invoke<AgentPaths>('get_agent_paths').catch(() => ({ server: null, vibe: null }))
 	return {
 		baseUrl,

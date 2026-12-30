@@ -18,7 +18,9 @@ include handoff/handoff.chore
 include website/website.chore
 include e2e/e2e.chore
 
-# The server release the app ships, a server-v* tag of this repository.
+# The server release the app ships, a server-v* tag of this repository. Each
+# release asset's sha256 is pinned next to it in .server-version-sha256/<asset>;
+# bump the two together, because release assets are mutable (--clobber).
 server=$(read .server-version)
 bin=desktop/src-tauri/binaries
 # Tauri's GStreamer plugin release, a tag of tauri-apps/tauri-gstreamer-plugin.
@@ -83,11 +85,21 @@ task setup target=$TRIPLE {
         return
     }
 
+    # Every asset is pinned by hash: release assets are mutable (--clobber), so
+    # a replaced upload fails the download here instead of reaching the build.
+    # The digest lives in .server-version-sha256/<asset>, beside the
+    # .server-version pin; a target with no entry recorded fails rather than
+    # downloading unverified bytes.
+    if !exists .server-version-sha256/$asset {
+        fail "no sha256 recorded for $asset in .server-version-sha256/; record it when bumping .server-version"
+    }
+    sum=$(read .server-version-sha256/$asset)
+
     if $1 contains linux {
         # Linux ships the bare binary, with no ffmpeg alongside it. This is
         # keyed on the target, not the host, so a cross-compile picks the same
         # branch CI's Linux runners do.
-        download gh://christian98b/vibe/server-$server/$asset $bin/vibe-server-$1
+        download gh://christian98b/vibe/server-$server/$asset $bin/vibe-server-$1 --sha256 $sum
         chmod 755 $bin/vibe-server-$1
         echo "installed vibe-server-$1"
         return
@@ -97,7 +109,7 @@ task setup target=$TRIPLE {
     # drops whatever directories the archive puts them under, so they land in
     # $bin at a name we know; the moves only rename.
     mkdir target/sidecars
-    download gh://christian98b/vibe/server-$server/$asset target/sidecars/$asset
+    download gh://christian98b/vibe/server-$server/$asset target/sidecars/$asset --sha256 $sum
     extract target/sidecars/$asset $bin --member vibe-server$exe --flatten
     extract target/sidecars/$asset $bin --member ffmpeg$exe --flatten
     move $bin/vibe-server$exe $bin/vibe-server-$1$exe

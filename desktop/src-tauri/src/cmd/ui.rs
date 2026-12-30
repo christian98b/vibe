@@ -4,11 +4,15 @@ use tauri::{
     Emitter, Manager,
 };
 
-pub(crate) fn set_progress_bar(app_handle: &tauri::AppHandle, progress: Option<f64>) -> Result<()> {
+pub(crate) fn set_progress_bar(app_handle: &tauri::AppHandle, progress: Option<f64>, job_id: Option<&str>) -> Result<()> {
     let window = app_handle.get_webview_window("main").context("get window")?;
     if let Some(progress) = progress {
         tracing::debug!("set_progress_bar {}", progress);
-        window.emit("transcribe_progress", progress)?;
+        // The job id lets the window apply the progress only to the transcription it belongs to.
+        window.emit(
+            "transcribe_progress",
+            serde_json::json!({ "jobId": job_id, "progress": progress }),
+        )?;
         if progress > 1.0 {
             window.set_progress_bar(ProgressBarState {
                 progress: Some(progress as u64),

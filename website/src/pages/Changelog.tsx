@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import DOMPurify from 'dompurify'
 import { cn } from '~/lib/style'
 import { findRelease, hasTranslations, isNewer, loadReleases, releases, sections, type Release, type Section } from '~/lib/changelog'
 import { m } from '~/paraglide/messages.js'
@@ -98,7 +99,7 @@ function Entry({ release, single, beta }: { release: Release; single: boolean; b
 							</span>
 							<ul className="mt-3 list-disc space-y-2 ps-5 text-[15px] leading-7 text-muted-foreground">
 								{items.map((item, i) => (
-									<li key={i} className={inline} dangerouslySetInnerHTML={{ __html: item.html }} />
+									<li key={i} className={inline} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(item.html) }} />
 								))}
 							</ul>
 						</section>

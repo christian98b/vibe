@@ -210,9 +210,9 @@ function runTranscribe(
 			if (settled) return
 			const segment = segments[index]
 			index += 1
-			emitMockEvent('transcribe_progress', Math.round((index / segments.length) * 100))
+			emitMockEvent('transcribe_progress', { jobId: transcriptionId, progress: Math.round((index / segments.length) * 100) })
 			if (segment) {
-				emitMockEvent('new_segment', segment)
+				emitMockEvent('new_segment', { jobId: transcriptionId, segment })
 			}
 			if (index >= segments.length) {
 				settled = true
@@ -228,10 +228,10 @@ function runTranscribe(
 		unsub = onMockEvent('abort_transcribe', onAbort)
 		// The real server reports these before the first word; walk them so the waiting state shows.
 		const stages = ['preparing', 'speakers', 'transcribing']
-		stages.forEach((stage, at) => setTimeout(() => !settled && emitMockEvent('transcribe_stage', stage), at * TRANSCRIBE_STAGE_MS))
+		stages.forEach((stage, at) => setTimeout(() => !settled && emitMockEvent('transcribe_stage', { jobId: transcriptionId, stage }), at * TRANSCRIBE_STAGE_MS))
 		setTimeout(() => {
 			if (settled) return
-			emitMockEvent('transcribe_progress', 0)
+			emitMockEvent('transcribe_progress', { jobId: transcriptionId, progress: 0 })
 			timer = setInterval(tick, TRANSCRIBE_SEGMENT_INTERVAL_MS)
 		}, stages.length * TRANSCRIBE_STAGE_MS)
 	})
@@ -322,6 +322,8 @@ export const serverHandlers: CommandHandlerMap = {
 	save_app_config: () => undefined,
 
 	get_api_base_url: () => apiBaseUrl,
+
+	get_server_auth_token: () => (apiBaseUrl ? 'mock-server-auth-token' : null),
 
 	start_api_server: () => {
 		apiBaseUrl = 'http://127.0.0.1:33333'

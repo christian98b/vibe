@@ -5,7 +5,7 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
-use tokio_stream::wrappers::UnboundedReceiverStream;
+use tokio_stream::wrappers::ReceiverStream;
 use whisper_rs::StreamCallbacks;
 
 use crate::audio;
@@ -14,6 +14,13 @@ use crate::server::diarization;
 use crate::server::transcription::{audio_error, build_options, AudioSource};
 use crate::server::unload_timeout::ModelLease;
 use crate::server::{error, format, speakers};
+
+/// How many events queue up for a client that reads slower than the engine emits.
+/// Past this a send fails and the request is cancelled, exactly as a closed channel
+/// cancels today: a client that stopped reading but keeps the socket open must not
+/// grow the server's memory for hours. 256 events are a few tens of KB, well inside
+/// what a reading client's TCP buffers absorb.
+const STREAM_QUEUE: usize = 256;
 
 /// What a streamed request still has to turn into samples and speaker turns.
 pub(super) struct StreamInput {
@@ -47,7 +54,7 @@ pub(super) fn stream_transcription(
     }
 
     let verbose = config.verbose();
-    let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<Result<bytes::Bytes, std::convert::Infallible>>();
+    let (tx, rx) = tokio::sync::mpsc::channel::<Result<bytes::Bytes, std::convert::Infallible>>(STREAM_QUEUE);
     let aborted = Arc::new(AtomicBool::new(false));
     let abort_for_progress = Arc::clone(&aborted);
     let abort_for_segment = Arc::clone(&aborted);
@@ -78,9 +85,12 @@ pub(super) fn stream_transcription(
         } = input;
         let _ = send_stage(&final_tx, "preparing");
         // The receiver going away is the cancel signal: the client hung up, or cancelled
-        // and is already waiting for the model with its next request. Every step below
-        // stops on it, so the lock is released in moments rather than after the file.
-        let gone = || final_tx.is_closed();
+        // and is already waiting for the model with its next request. A queue that has
+        // filled up says the same — the client is not reading. Every step below stops on
+        // it, so the lock is released in moments rather than after the file. No events are
+        // produced while this runs, so a full queue here cannot be a reading client's
+        // momentary backlog.
+        let gone = || final_tx.is_closed() || final_tx.capacity() == 0;
         let samples = match audio::read_file_cancellable(file.path(), audio_options, &gone) {
             Ok(samples) => samples,
             Err(err) if err.is::<audio::Cancelled>() => return,
@@ -180,7 +190,7 @@ pub(super) fn stream_transcription(
         }
     });
 
-    let stream = UnboundedReceiverStream::new(rx);
+    let stream = ReceiverStream::new(rx);
     Ok((
         StatusCode::OK,
         [
@@ -213,19 +223,21 @@ fn segment_event(turn: speakers::Turn) -> serde_json::Value {
 }
 
 fn send_stage(
-    tx: &tokio::sync::mpsc::UnboundedSender<Result<bytes::Bytes, std::convert::Infallible>>,
+    tx: &tokio::sync::mpsc::Sender<Result<bytes::Bytes, std::convert::Infallible>>,
     stage: &str,
 ) -> Result<(), ()> {
     send_event(tx, serde_json::json!({ "type": "stage", "stage": stage }))
 }
 
 fn send_event(
-    tx: &tokio::sync::mpsc::UnboundedSender<Result<bytes::Bytes, std::convert::Infallible>>,
+    tx: &tokio::sync::mpsc::Sender<Result<bytes::Bytes, std::convert::Infallible>>,
     value: serde_json::Value,
 ) -> Result<(), ()> {
     let mut line = serde_json::to_vec(&value).map_err(|_| ())?;
     line.push(b'\n');
-    tx.send(Ok(bytes::Bytes::from(line))).map_err(|_| ())
+    // A full queue means the client is not reading: treat it as cancel, the same as
+    // the closed channel (the client hung up) is treated.
+    tx.try_send(Ok(bytes::Bytes::from(line))).map_err(|_| ())
 }
 
 #[cfg(test)]

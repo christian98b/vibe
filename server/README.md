@@ -104,6 +104,14 @@ See the full API reference here:
   concurrent requests return 429
 - Non-WAV audio is automatically converted using ffmpeg
     - system ffmpeg or a bundled binary next to vibe-server
+- API routes except `/health`, `/ready`, `/docs` and `/openapi.json` require
+  `Authorization: Bearer <token>`; the token is printed in the ready JSON line
+  on stdout (set `VIBE_SERVER_AUTH_TOKEN` to choose it yourself)
+- Loading models over HTTP requires `VIBE_SERVER_ALLOW_LOCAL_PATH=1`;
+  local file paths are refused otherwise
+- `word_timestamps` differs between interfaces: the CLI flag `--word-timestamps`
+  emits one-word segments, while the HTTP API field only annotates words inside
+  full-sentence segments (segment length comes from `max_segment_len`)
 
 ---
 

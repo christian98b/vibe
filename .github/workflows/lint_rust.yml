@@ -6,9 +6,11 @@ on:
     #     - main
     pull_request:
         paths:
-            - '.github/workflows/lint.yml'
+            - '.github/workflows/lint_rust.yml'
             - 'desktop/src-tauri/**'
-            - 'cli/src/**'
+            - 'server/**'
+            - 'crates/**'
+            - 'desktop/src/**'
     workflow_dispatch:
 
 env:
@@ -35,7 +37,10 @@ jobs:
               run: cargo fmt --manifest-path Cargo.toml --all -- --check
 
     clippy:
-        runs-on: macos-latest
+        # Windows: this job fetches the sidecars (chore setup) and builds the
+        # frontend, because tauri-build reads frontendDist and externalBin from
+        # tauri.conf.json -- and this fork publishes no darwin sidecar asset.
+        runs-on: windows-latest
 
         steps:
             - uses: actions/checkout@v5
@@ -74,3 +79,33 @@ jobs:
 
             - name: run Clippy
               run: cargo clippy --manifest-path Cargo.toml --all-targets -- -D warnings
+
+    server:
+        runs-on: windows-latest
+
+        steps:
+            - uses: actions/checkout@v5
+
+            - name: install Rust stable and clippy
+              uses: dtolnay/rust-toolchain@stable
+              with:
+                  components: clippy
+
+            - name: setup chore
+              uses: getchore/setup-chore@v1
+              with:
+                  version: v1.6.0
+
+            # The pinned ggml release publishes Windows libs only, so this job
+            # runs on Windows like server-release.yml's build legs.
+            - name: Fetch the ggml libraries
+              run: chore fetch-libs
+              working-directory: ./server
+
+            - uses: Swatinem/rust-cache@v2
+
+            - name: Run server tests
+              run: cargo test --manifest-path server/Cargo.toml
+
+            - name: Run server Clippy
+              run: cargo clippy --manifest-path server/Cargo.toml -- -D warnings

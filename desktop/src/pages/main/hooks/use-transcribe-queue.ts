@@ -144,17 +144,22 @@ export function useTranscribeQueue(): TranscribeQueue {
 
 	useEffect(() => {
 		const unlisteners: Promise<UnlistenFn>[] = [
-			listen<number>('transcribe_progress', ({ payload }) => {
+			// Contract A: every stream event carries the job id it belongs to (`jobId` is null for
+			// events no transcription owns, e.g. download progress). Only the active job applies them.
+			listen<{ jobId: string | null; progress: number }>('transcribe_progress', ({ payload }) => {
+				if (payload.jobId !== activeIdRef.current) return
 				const id = activeIdRef.current
-				if (id && payload >= 0 && payload <= 100) patch(id, { progress: payload })
+				if (id && payload.progress >= 0 && payload.progress <= 100) patch(id, { progress: payload.progress })
 			}),
-			listen<JobStage>('transcribe_stage', ({ payload }) => {
+			listen<{ jobId: string | null; stage: JobStage }>('transcribe_stage', ({ payload }) => {
+				if (payload.jobId !== activeIdRef.current) return
 				const id = activeIdRef.current
-				if (id) patch(id, { stage: payload })
+				if (id) patch(id, { stage: payload.stage })
 			}),
-			listen<Segment>('new_segment', ({ payload }) => {
+			listen<{ jobId: string | null; segment: Segment }>('new_segment', ({ payload }) => {
+				if (payload.jobId !== activeIdRef.current) return
 				const id = activeIdRef.current
-				if (id) commit(jobsRef.current.map((job) => (job.id === id ? { ...job, segments: [...job.segments, payload] } : job)))
+				if (id) commit(jobsRef.current.map((job) => (job.id === id ? { ...job, segments: [...job.segments, payload.segment] } : job)))
 			}),
 			// The backend runs this job again (on the CPU after a GPU failure): its lines arrive anew.
 			listen<string | null>('transcribe_restart', ({ payload }) => {
@@ -177,6 +182,8 @@ export function useTranscribeQueue(): TranscribeQueue {
 	const [batch, setBatch] = useState<BatchProgress | null>(null)
 	const [batchSummary, setBatchSummary] = useState<BatchSummary | null>(null)
 	const runResultsRef = useRef<Map<string, AutoExportResult>>(new Map())
+	/** Export promises this run started; the batch summary waits for them instead of guessing a delay. */
+	const runExportsRef = useRef<Promise<AutoExportResult | null>[]>([])
 
 	/**
 	 * Write a finished transcript in the auto-export formats. Never throws and never touches
@@ -261,6 +268,7 @@ export function useTranscribeQueue(): TranscribeQueue {
 		let runDone = 0
 		let runSeconds = 0
 		runResultsRef.current = new Map()
+		runExportsRef.current = []
 		if (runTotal > 1) {
 			setBatchSummary(null)
 			setBatch({ total: runTotal, done: 0, startedAt: runStartedAt, secondsPerFile: null })
@@ -341,26 +349,29 @@ export function useTranscribeQueue(): TranscribeQueue {
 						},
 					})
 					const seconds = Math.round((performance.now() - startedAt) / 1000)
-					patch(next.id, { status: 'done', progress: 100, segments: result.segments, seconds })
-					completedAny = true
-					runDone += 1
-					runSeconds += seconds
-					if (runTotal > 1) setBatch({ total: runTotal, done: runDone, startedAt: runStartedAt, secondsPerFile: runSeconds / runDone })
-					if (next.savedPath) {
-						// Renaming a project is asynchronous. Serialize the transcript write behind it and
-						// re-read the live path so completion can never target the folder's old name.
-						void serializeProjectOperation(next.id, async () => {
-							const savedPath = jobsRef.current.find((candidate) => candidate.id === next.id)?.savedPath
-							if (savedPath && (await updateTranscriptSegments(savedPath, result.segments))) notifyTranscriptsChanged()
-						})
-					} else {
-						persist(next, result.segments)
-					}
-					if (!abortCurrentRef.current && !abortAllRef.current) void autoExportJob(next, result.segments)
-					// An abort resolves as a success carrying the partial segments, so only these flags tell them apart.
+					// An abort resolves as a success carrying the partial segments, so only these flags tell
+					// them apart: check them before anything marks the job done, saves or exports it.
 					if (abortCurrentRef.current || abortAllRef.current) {
+						// Cancelled: the partial segments stay for display, but nothing is persisted or exported.
+						patch(next.id, { status: 'cancelled', progress: 0, segments: result.segments })
 						trackTranscribeCancelled('main', next.path)
 					} else {
+						patch(next.id, { status: 'done', progress: 100, segments: result.segments, seconds })
+						completedAny = true
+						runDone += 1
+						runSeconds += seconds
+						if (runTotal > 1) setBatch({ total: runTotal, done: runDone, startedAt: runStartedAt, secondsPerFile: runSeconds / runDone })
+						if (next.savedPath) {
+							// Renaming a project is asynchronous. Serialize the transcript write behind it and
+							// re-read the live path so completion can never target the folder's old name.
+							void serializeProjectOperation(next.id, async () => {
+								const savedPath = jobsRef.current.find((candidate) => candidate.id === next.id)?.savedPath
+								if (savedPath && (await updateTranscriptSegments(savedPath, result.segments))) notifyTranscriptsChanged()
+							})
+						} else {
+							persist(next, result.segments)
+						}
+						runExportsRef.current.push(autoExportJob(next, result.segments))
 						trackTranscribeSucceeded('main', { durationSeconds: seconds, segmentsCount: result.segments.length })
 					}
 				} catch (error) {
@@ -437,8 +448,8 @@ export function useTranscribeQueue(): TranscribeQueue {
 			// A paused run is not a finished one: no summary card, no "batch finished" notification, no chime.
 			const paused = pauseRef.current !== null
 			if (completedAny && runTotal > 1 && !paused) {
-				// Export results may still be landing; wait for the ones this run started.
-				await new Promise((resolve) => setTimeout(resolve, 50))
+				// Wait for the exports this run started; results landing later belong to a later run.
+				await Promise.allSettled(runExportsRef.current)
 				const results = [...runIds].map((id) => runResultsRef.current.get(id)).filter((r): r is AutoExportResult => Boolean(r))
 				const counts = summarizeResults(results)
 				const summary: BatchSummary = {

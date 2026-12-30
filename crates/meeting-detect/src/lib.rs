@@ -23,6 +23,10 @@ const MIN_INTERVAL: Duration = Duration::from_millis(50);
 /// While the signal is still settling the poll rate is raised so the debounce, not the cadence,
 /// decides how quickly a meeting is reported.
 const UNSETTLED_INTERVAL: Duration = Duration::from_millis(150);
+/// How long `stop` waits for the worker to notice the cancel before detaching it. A worker
+/// waiting out its interval wakes the moment the cancel arrives; one still inside a poll (a
+/// wedged pactl, say) is left to finish on its own rather than hang shutdown.
+const STOP_WAIT: Duration = Duration::from_secs(1);
 /// Enumerating on-screen windows to read browser titles costs milliseconds, far more than the rest
 /// of a poll. While the state is settled it is rate-limited to this interval instead of running on
 /// every poll; a pending change still scans at the full cadence.
@@ -179,7 +183,7 @@ fn attributed(source: Source) -> MeetingState {
     }
 }
 
-/// A cancellable microphone watcher. Dropping it stops and joins its worker promptly.
+/// A cancellable microphone watcher. Dropping it stops the worker, joining it only briefly.
 pub struct Watcher {
     receiver: Receiver<MeetingState>,
     cancel: Sender<()>,
@@ -198,7 +202,13 @@ impl Watcher {
     fn stop_inner(&mut self) {
         let _ = self.cancel.send(());
         if let Some(worker) = self.worker.take() {
-            let _ = worker.join();
+            // Bounded wait, then detach: dropping the handle lets a still-running worker
+            // finish on its own — its sends fail once the receiver is gone, and it exits.
+            let deadline = Instant::now() + STOP_WAIT;
+            while !worker.is_finished() && Instant::now() < deadline {
+                thread::sleep(Duration::from_millis(5));
+            }
+            drop(worker);
         }
     }
 }

@@ -33,9 +33,16 @@ export function useJobEdits({ jobsRef, commit, patch, serializeProjectOperation 
 			const job = jobsRef.current.find((candidate) => candidate.id === jobId)
 			if (!job || job.segments === segments) return
 			commit(jobsRef.current.map((candidate) => (candidate.id === jobId ? { ...candidate, segments } : candidate)))
-			if (job.savedPath) void updateTranscriptSegments(job.savedPath, segments)
+			if (job.savedPath) {
+				// Serialized with renames and the path re-read live: a slow disk must not write into a
+				// folder a rename just moved away. Fire-and-forget: the screen never waits on the disk.
+				void serializeProjectOperation(jobId, async () => {
+					const savedPath = jobsRef.current.find((candidate) => candidate.id === jobId)?.savedPath
+					if (savedPath) await updateTranscriptSegments(savedPath, segments)
+				})
+			}
 		},
-		[commit, jobsRef],
+		[commit, jobsRef, serializeProjectOperation],
 	)
 
 	const renameJob = useCallback(
@@ -72,9 +79,14 @@ export function useJobEdits({ jobsRef, commit, patch, serializeProjectOperation 
 			const job = jobsRef.current.find((candidate) => candidate.id === jobId)
 			if (!job || job.summary === summary) return
 			commit(jobsRef.current.map((candidate) => (candidate.id === jobId ? { ...candidate, summary } : candidate)))
-			if (job.savedPath) void updateTranscriptSummary(job.savedPath, summary)
+			if (job.savedPath) {
+				void serializeProjectOperation(jobId, async () => {
+					const savedPath = jobsRef.current.find((candidate) => candidate.id === jobId)?.savedPath
+					if (savedPath) await updateTranscriptSummary(savedPath, summary)
+				})
+			}
 		},
-		[commit, jobsRef],
+		[commit, jobsRef, serializeProjectOperation],
 	)
 
 	const setJobThread = useCallback(
@@ -82,9 +94,14 @@ export function useJobEdits({ jobsRef, commit, patch, serializeProjectOperation 
 			const job = jobsRef.current.find((candidate) => candidate.id === jobId)
 			if (!job) return
 			commit(jobsRef.current.map((candidate) => (candidate.id === jobId ? { ...candidate, thread } : candidate)))
-			if (job.savedPath) void updateTranscriptThread(job.savedPath, thread)
+			if (job.savedPath) {
+				void serializeProjectOperation(jobId, async () => {
+					const savedPath = jobsRef.current.find((candidate) => candidate.id === jobId)?.savedPath
+					if (savedPath) await updateTranscriptThread(savedPath, thread)
+				})
+			}
 		},
-		[commit, jobsRef],
+		[commit, jobsRef, serializeProjectOperation],
 	)
 
 	const setSpeakerName = useCallback(
@@ -97,9 +114,14 @@ export function useJobEdits({ jobsRef, commit, patch, serializeProjectOperation 
 			else delete speakerNames[speaker]
 			if ((job.speakerNames?.[speaker] ?? '') === next) return
 			commit(jobsRef.current.map((candidate) => (candidate.id === jobId ? { ...candidate, speakerNames } : candidate)))
-			if (job.savedPath) void updateTranscriptSpeakerNames(job.savedPath, speakerNames)
+			if (job.savedPath) {
+				void serializeProjectOperation(jobId, async () => {
+					const savedPath = jobsRef.current.find((candidate) => candidate.id === jobId)?.savedPath
+					if (savedPath) await updateTranscriptSpeakerNames(savedPath, speakerNames)
+				})
+			}
 		},
-		[commit, jobsRef],
+		[commit, jobsRef, serializeProjectOperation],
 	)
 
 	return { setSegments, renameJob, previewJobName, setJobSummary, setJobThread, setSpeakerName }

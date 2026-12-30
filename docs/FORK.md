@@ -16,10 +16,9 @@ The current pins are app `3.5.1`, server `v0.6.21`, and GGML
 
 1. Dispatch **Build Server Libs** and verify both Windows archives. The ARM64 recipe
    pins clang-cl's target and rejects non-ARM64 COFF objects before upload.
-2. Push the `server-v*` tag and verify both raw servers and FFmpeg bundles. Then
-   mirror `vibe-server-linux-amd64` from the previous server release into the new
-   one: the Ubuntu app-verification job still requires this binary even though the
-   fork publishes Windows releases only.
+2. Push the `server-v*` tag and verify both raw servers and FFmpeg bundles; the
+   workflow mirrors `vibe-server-linux-amd64` from the previous server release
+   into the draft and publishes it once every asset is uploaded.
 3. Push `release-v*` at the current `main` tip. The app workflow tests the source,
    builds Windows x64 and ARM64 sequentially, and merges both architectures into
    `latest.json`. Do not push `main` while its verification job is running.

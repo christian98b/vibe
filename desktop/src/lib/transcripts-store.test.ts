@@ -73,7 +73,7 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
 	readDir: async () => [],
 }))
 
-import { readTranscript, renameTranscript, resolveProjectAudio, saveTranscript } from './transcripts-store'
+import { deleteTranscript, readTranscript, renameTranscript, resolveProjectAudio, saveTranscript } from './transcripts-store'
 
 const createdAt = new Date(2026, 7, 26, 10, 20, 30)
 const segments = [{ start: 0, stop: 100, text: 'Hello' }]
@@ -245,5 +245,41 @@ describe('project media ownership', () => {
 		expect(await renameTranscript(saved!.recordPath, 'Broken')).toBeNull()
 		expect(await readTranscript(saved!.recordPath)).not.toBeNull()
 		expect(disk.directories.has('/media/projects/Broken-20260826-102030')).toBe(false)
+	})
+})
+
+describe('deleteTranscript', () => {
+	it('removes the whole project folder for a stamped project record', async () => {
+		disk.directories.add('/documents/Vibe')
+		disk.directories.add('/documents/Vibe/Meeting-20260826-102030')
+		disk.files.set('/documents/Vibe/Meeting-20260826-102030/transcript.vibe.json', '{}')
+		disk.files.set('/documents/Vibe/Meeting-20260826-102030/audio.wav', new Uint8Array([1]))
+
+		expect(await deleteTranscript('/documents/Vibe/Meeting-20260826-102030/transcript.vibe.json')).toBe(true)
+		expect(disk.files.has('/documents/Vibe/Meeting-20260826-102030/transcript.vibe.json')).toBe(false)
+		expect(disk.files.has('/documents/Vibe/Meeting-20260826-102030/audio.wav')).toBe(false)
+		expect(disk.directories.has('/documents/Vibe/Meeting-20260826-102030')).toBe(false)
+		expect(disk.directories.has('/documents/Vibe')).toBe(true)
+	})
+
+	it('removes only the file when the parent folder is not a project folder', async () => {
+		// A transcript.vibe.json sitting directly in the store root must never take the root with it.
+		disk.directories.add('/documents/Vibe')
+		disk.files.set('/documents/Vibe/transcript.vibe.json', '{}')
+		disk.files.set('/documents/Vibe/Other-20260826-102030.vibe.json', '{}')
+
+		expect(await deleteTranscript('/documents/Vibe/transcript.vibe.json')).toBe(true)
+		expect(disk.files.has('/documents/Vibe/transcript.vibe.json')).toBe(false)
+		expect(disk.files.has('/documents/Vibe/Other-20260826-102030.vibe.json')).toBe(true)
+		expect(disk.directories.has('/documents/Vibe')).toBe(true)
+	})
+
+	it('keeps legacy flat-file deletion working', async () => {
+		disk.directories.add('/documents/Vibe')
+		disk.files.set('/documents/Vibe/Legacy-20260826-102030.vibe.json', '{}')
+
+		expect(await deleteTranscript('/documents/Vibe/Legacy-20260826-102030.vibe.json')).toBe(true)
+		expect(disk.files.has('/documents/Vibe/Legacy-20260826-102030.vibe.json')).toBe(false)
+		expect(disk.directories.has('/documents/Vibe')).toBe(true)
 	})
 })

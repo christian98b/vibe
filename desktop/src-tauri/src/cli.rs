@@ -38,7 +38,12 @@ pub fn is_background_launch() -> bool {
 }
 
 fn is_cli_args(args: impl IntoIterator<Item = String>) -> bool {
-    args.into_iter().any(|arg| arg != AUTOSTART_ARG)
+    // Deep links and "Open with" file launches arrive as ordinary argv entries and must stay in
+    // GUI mode: the window handles them. Anything else that is not the autostart flag is a real
+    // subcommand and selects CLI mode.
+    args.into_iter()
+        .filter(|arg| !arg.starts_with("vibe://") && !std::path::Path::new(arg).exists())
+        .any(|arg| arg != AUTOSTART_ARG)
 }
 
 fn is_background_args(args: impl IntoIterator<Item = String>) -> bool {
@@ -176,5 +181,25 @@ mod tests {
     fn no_arguments_is_a_visible_gui_launch() {
         assert!(!is_background_args(args(&[])));
         assert!(!is_cli_args(args(&[])));
+    }
+
+    #[test]
+    fn deep_links_stay_in_gui_mode() {
+        assert!(!is_cli_args(args(&["vibe://download/?url=x"])));
+        assert!(!is_background_args(args(&["vibe://download/?url=x"])));
+    }
+
+    #[test]
+    fn an_open_with_file_launch_stays_in_gui_mode() {
+        let file = std::env::temp_dir().join(format!("vibe-cli-args-test-{}.mp3", std::process::id()));
+        std::fs::write(&file, b"").unwrap();
+        let path = file.to_string_lossy().into_owned();
+        assert!(!is_cli_args(args(&[path.as_str()])), "an existing file is not a subcommand");
+        std::fs::remove_file(&file).ok();
+    }
+
+    #[test]
+    fn a_subcommand_with_its_arguments_still_selects_cli_mode() {
+        assert!(is_cli_args(args(&["transcribe", "x.mp3"])));
     }
 }

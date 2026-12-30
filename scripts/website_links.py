@@ -29,7 +29,7 @@ VALID_EXTENSION_RE = re.compile(r"\.(sig|json|zip|tar\.gz)$")
 
 def get_asset_info(name: str) -> dict[str, str]:
     platform_map = {
-        ".deb": {"platform": "Linux", "arch": "darwin-aarch64" if "aarch64" in name else "linux-x86_64"},
+        ".deb": {"platform": "Linux", "arch": "linux-aarch64" if "aarch64" in name or "arm64" in name else "linux-x86_64"},
         ".exe": {
             "platform": "Windows",
             "arch": (

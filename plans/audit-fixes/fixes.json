@@ -1,0 +1,571 @@
+{
+  "created": "2026-12-30",
+  "source": "ponytail-audit of christian98b/vibe @ main (5 area subagents + coordinator spot-verification)",
+  "repo": "christian98b/vibe",
+  "branch": "main",
+  "status_legend": {
+    "pending": "not started",
+    "in_progress": "being implemented in the current wave",
+    "done": "implemented and verified by the listed checks",
+    "needs-decision": "fix would risk breaking a product flow; needs the owner's call",
+    "blocked": "cannot be completed without external input (listed in notes)",
+    "declined": "owner decided not to fix; decision and rationale recorded in notes"
+  },
+  "summary": {
+    "total": 39,
+    "must": 10,
+    "should": 8,
+    "nice": 2,
+    "left_out": 19
+  },
+  "fixes": [
+    {
+      "id": 1,
+      "severity": "must",
+      "area": "website",
+      "title": "Stored XSS: markdown rendered without sanitization",
+      "files": [
+        "website/src/components/DocViewer.tsx",
+        "website/src/pages/Changelog.tsx"
+      ],
+      "fix": "Sanitize HTML with DOMPurify at both dangerouslySetInnerHTML sinks (pnpm add dompurify in website).",
+      "status": "done",
+      "wave": 1,
+      "notes": "DOMPurify ^3.5.2 added in website/; both sinks sanitized; runtime strip-test passed (onerror/script/javascript: URLs stripped); website tsc + vitest 40/40 pass. | Original: Community translations are the input vector; PWA shares the origin so the pairing credential is stealable."
+    },
+    {
+      "id": 2,
+      "severity": "must",
+      "area": "tauri-capabilities",
+      "title": "Webview allowed whole disk + any-URL fetch",
+      "files": [
+        "desktop/src-tauri/capabilities/main.json",
+        "desktop/src-tauri/tauri.conf.json"
+      ],
+      "fix": "Narrow fs scope and http fetch URLs to what the app uses; tighten asset protocol scope.",
+      "status": "declined",
+      "wave": 1,
+      "notes": "OWNER DECISION 2026-12-30: leave webview permissions as-is. Rationale accepted: webview fetches user-configurable AI base URLs (custom OpenAI/Ollama) and previews arbitrary user-picked media; a fixed host allowlist or narrowed fs write scope would break product flows. Risk already reduced by fix 1 (DOMPurify) and fix 15 (updater:default removed). Revisit with an e2e run if desired. | Earlier: NOT implemented. fix-tauri evidence: webview plugin-http fetches include USER-CONFIGURABLE OpenAI/Ollama base URLs + api.anthropic.com + christian98b.github.io catalog + local /skill; github/huggingface are fetched by Rust reqwest which capabilities do not gate. A fixed host allowlist would break us",
+      "sub": {
+        "id": "2b",
+        "title": "fs scope narrowing (write/delete)",
+        "status": "declined",
+        "notes": "OWNER DECISION 2026-12-30: leave fs scope as-is (same rationale as fix 2)."
+      }
+    },
+    {
+      "id": 3,
+      "severity": "must",
+      "area": "signing",
+      "title": "Signing server signs any file for one shared secret",
+      "files": [
+        "scripts/sign.py"
+      ],
+      "fix": "Enforce artifact-name allowlist on the server side (vibe.exe, vibe*setup*.exe, vibe-server*.exe, ffmpeg); restore the commented-out client whitelist (SIGN_PATTERNS).",
+      "status": "done",
+      "wave": 1,
+      "notes": "Client whitelist restored (vibe.exe, vibe*setup*.exe, vibe-server*.exe; ffmpeg deliberately excluded per docs/code-signing/WINDOWS_ESIGNING.md which lists sidecars as skipped); /sign route 403s outside allowlist after sanitization; HMAC untouched; py_compile pass; patterns 11/11 live-tested. | Original: Client whitelist currently SIGN_PATTERNS = [\"*\"] under a TODO; server route has no name check."
+    },
+    {
+      "id": 4,
+      "severity": "must",
+      "area": "server+desktop",
+      "title": "Engine HTTP API has no authentication on any route",
+      "files": [
+        "server/crates/vibe-server/src/server/mod.rs",
+        "server/crates/vibe-server/src/server/routes/*",
+        "desktop/src-tauri/src/server/process.rs",
+        "desktop/src-tauri/src/server/mod.rs"
+      ],
+      "fix": "Contract B: server reads token from env VIBE_SERVER_AUTH_TOKEN (else generates one and prints it in the ready JSON line as auth_token); requires 'Authorization: Bearer <token>' (constant-time compare) on all routes except /health and /ready. Desktop generates a per-run token, passes it as env to the sidecar, and sends the header on every API call.",
+      "status": "done",
+      "wave": 1,
+      "notes": "WAVE 2+3 COMPLETE: /skill gap fixed - new Tauri command get_server_auth_token (registered main.rs:143, mirrors get_api_base_url), skill.ts invokes it per call and sends Authorization: Bearer header (skill.ts:235), mock-tauri handler added, #[allow(dead_code)] removed; skill.test 4/4. /docs + /openapi.json exempted from auth (Settings opens Swagger in the system browser which cannot carry a header; static public docs of an open-source API) - moved to the open router next to /health+/ready, /skill and all /v1/* stay gated; new test the_docs_stay_open_while_the_api_stays_gated (docs 200 no token, /v1/models 401 no token / 200 with token). Final verification: desktop cargo test 265 passed, server cargo test 68 passed (incl 5 auth tests), tsc desktop+website+pwa pass. | Earlier: Both halves landed: server auth.rs middleware (getrandom+subtle promoted from existing lock, constant-time compare, 401 empty body, /health+/ready open, auth_token always in ready line) + desktop per-spawn token via env VIBE_SERVER_AUTH_TOKEN with default Authorization header on build_client (grep-verified all call sites). 67 server tests + 265 desktop tests pass. WAVE 2 OPEN GAP: webview skill.ts"
+    },
+    {
+      "id": 5,
+      "severity": "must",
+      "area": "server",
+      "title": "15 GiB upload limit, unbounded audio decode",
+      "files": [
+        "server/crates/vibe-server/src/server/mod.rs",
+        "server/crates/vibe-server/src/audio.rs"
+      ],
+      "fix": "Cap decoded sample count / duration (refuse past N hours) in the WAV reader and after conversion; lower MAX_UPLOAD_SIZE (15<<30 looks like a typo for 15<<20).",
+      "status": "done",
+      "wave": 1,
+      "notes": "MAX_UPLOAD_SIZE 15 GiB -> 1 GiB; MAX_DECODED_SAMPLES 4h@16kHz = 230_400_000 (~878 MiB) refused from WAV header before reading, clean 400 invalid_audio; boundary test added; cap also applies to CLI transcribe (intentional). | Original: One 15 GiB WAV decodes to ~30 GB RAM and aborts the process."
+    },
+    {
+      "id": 6,
+      "severity": "must",
+      "area": "server",
+      "title": "Model routes skip the local-path guards",
+      "files": [
+        "server/crates/vibe-server/src/server/routes/models.rs",
+        "server/crates/vibe-server/src/server/routes/transcriptions.rs"
+      ],
+      "fix": "Reuse the existing Limits::for_host gate (env var + loopback-Host check) on /v1/models/load and /v1/models/metadata, or restrict model paths to the configured models directory.",
+      "status": "done",
+      "wave": 1,
+      "notes": "limits().for_host gate (env VIBE_SERVER_ALLOW_LOCAL_PATH=1 AND loopback/absent Host) applied to load_model + model_metadata. BEHAVIOR CHANGE: standalone serve users must now set VIBE_SERVER_ALLOW_LOCAL_PATH=1 to load models over HTTP; desktop unaffected (already sets it, calls from 127.0.0.1). | Original: Transcriptions path field already has the gate with tests; model routes bypass it (file-size/header-byte oracle, OOM via memory-map)."
+    },
+    {
+      "id": 7,
+      "severity": "must",
+      "area": "build",
+      "title": "Sidecar binaries downloaded with no hash check",
+      "files": [
+        "chorefile",
+        ".server-version"
+      ],
+      "fix": "Record sha256 of each sidecar asset in the repo (extend .server-version or a small lock file) and pass --sha256 on both chore setup downloads, like the gst-plugin task (chorefile:136) already does.",
+      "status": "done",
+      "wave": 1,
+      "notes": "NEW .server-version-sha256/ directory (per-asset files; chore has no kv lookup). REAL hashes computed from live server-v0.6.21 assets (byte-exact vs API, hashlib+certUtil cross-check) and one verified end-to-end via real chore download --sha256 run: linux-amd64 9bc26edc...e7459f1e, win-amd64 zip c42856f1...19269de, win-arm64 zip 163111d1...68b105f4. Missing-asset targets (darwin/linux-arm64) now fail fast with clear message instead of 404. | Original: Release assets are mutable (--clobber). If real hashes cannot be computed in-session, wire the plumbing + lock file and mark blocked pending hashes."
+    },
+    {
+      "id": 8,
+      "severity": "must",
+      "area": "desktop",
+      "title": "Deep links and 'Open with Vibe' do nothing",
+      "files": [
+        "desktop/src-tauri/src/cli.rs",
+        "desktop/src-tauri/src/setup.rs",
+        "desktop/src/providers/files-provider.tsx",
+        "desktop/src/providers/session.tsx"
+      ],
+      "fix": "Backend: is_cli_args ignores args starting with vibe:// or naming an existing file (add test). Frontend: SessionProvider reads the files context and passes paths to the existing enqueuePaths (~5 lines).",
+      "status": "done",
+      "wave": 1,
+      "notes": "cli.rs is_cli_args ignores vibe:// URLs and existing file paths + 3 new tests (6/6 cli tests pass); session.tsx SessionProvider reads files context -> enqueuePaths(paths,'file') and clears; dead setFiles write in use-audio-download.ts removed to avoid double-enqueue. | Original: Two halves of one broken flow; both verified. macOS unaffected (event-based)."
+    },
+    {
+      "id": 9,
+      "severity": "must",
+      "area": "desktop",
+      "title": "Stream events can land on the wrong job",
+      "files": [
+        "desktop/src-tauri/src/cmd/transcribe.rs",
+        "desktop/src/pages/main/hooks/use-transcribe-queue.ts",
+        "desktop/src/mock-tauri/*"
+      ],
+      "fix": "Contract A: backend emits new_segment/transcribe_progress/transcribe_stage payloads as objects carrying jobId ({jobId, segment} / {jobId, progress} / {jobId, stage}); frontend listeners apply an event only when payload.jobId matches the active job. Update ALL emitters and listeners incl. mock-tauri.",
+      "status": "done",
+      "wave": 1,
+      "notes": "CONTRACT A landed both sides and cross-verified: backend emits {jobId, segment|progress|stage} (download.rs passes None -> jobId null, frontend ignores safely); frontend listeners apply only when jobId === activeIdRef; mock-tauri emits new shapes; new test 'ignores stream events tagged with another job id'. | Original: Cross-cutting contract defined by coordinator. Only transcribe_restart carries an id today."
+    },
+    {
+      "id": 10,
+      "severity": "must",
+      "area": "desktop-frontend",
+      "title": "Delete can remove the whole transcript store",
+      "files": [
+        "desktop/src/lib/transcripts-store.ts"
+      ],
+      "fix": "isProjectRecordPath / deleteTranscript: also require the parent folder to look like a project folder (name ends with the -yyyyMMdd-HHmmss stamp) or at minimum is not the store root, before recursive remove.",
+      "status": "done",
+      "wave": 1,
+      "notes": "deleteTranscript recursively removes parent only when name matches existing stampPattern (-yyyyMMdd-HHmmss); else removes just the file; legacy flat files unchanged; +3 tests (12/12 pass). | Original: Current check is basename === TRANSCRIPT_FILENAME only (verified at transcripts-store.ts:149-151)."
+    },
+    {
+      "id": 11,
+      "severity": "should",
+      "area": "desktop-frontend",
+      "title": "ask() cuts transcript by characters using a byte budget",
+      "files": [
+        "desktop/src/pages/main/hooks/use-summaries.ts"
+      ],
+      "fix": "Truncate by walking code points (~5 lines) like utf8Bytes does; add a test for the fallback path (currently untested).",
+      "status": "done",
+      "wave": 1,
+      "notes": "New exported truncateToUtf8Bytes() walks code points with utf8Bytes logic; ask() fallback uses it; +2 tests (umlaut overflow, CJK/emoji never halved); 5/5 summaries tests pass. | Original: fits check measures bytes; slice(0, budget) cuts UTF-16 units; 2-3x overflow for non-ASCII."
+    },
+    {
+      "id": 12,
+      "severity": "should",
+      "area": "desktop-frontend",
+      "title": "Job-edit writes bypass the per-job serializer",
+      "files": [
+        "desktop/src/pages/main/hooks/use-job-edits.ts"
+      ],
+      "fix": "Wrap the four fire-and-forget writes (segments, summary, thread, speaker names) in the existing serializeProjectOperation(jobId, ...); add a test file for the hook.",
+      "status": "done",
+      "wave": 1,
+      "notes": "Four writes (setSegments, setJobSummary, setJobThread, setSpeakerName) now inside injected serializeProjectOperation(jobId,...) re-reading live savedPath; new use-job-edits.test.ts 3/3 pass. | Original: Only renameJob is serialized today; overlapping writes lose data silently."
+    },
+    {
+      "id": 13,
+      "severity": "should",
+      "area": "ci",
+      "title": "Engine has no CI test/lint gate; lint filters point at missing files",
+      "files": [
+        ".github/workflows/lint_rust.yml",
+        ".github/workflows/server-release.yml"
+      ],
+      "fix": "Fix PR path filters (.github/workflows/lint.yml and cli/src/** do not exist; add server/**, crates/**, desktop/src/**) and add one job running cargo test + clippy with --manifest-path server/Cargo.toml.",
+      "status": "done",
+      "wave": 1,
+      "notes": "WAVE 2 COMPLETE (with fix 39): fmt job unchanged (never calls chore setup; cargo fmt --check exit 0 locally); clippy job moved to windows-latest (tauri-build needs frontendDist + externalBin sidecars, so dropping chore setup would break it; windows asset exists with recorded hash). Local clippy INCONCLUSIVE on this ARM64 machine (aws-lc-sys .S assembly toolchain gap, not a project defect) - CI on windows-latest will be the judge. All workflows yaml.safe_load PASS + bash -n on all run blocks PASS. | Earlier: lint_rust.yml paths fixed + new server job (cargo test + clippy --manifest-path server/Cargo.toml on windows-latest, includes chore setup + fetch-libs + rust-cache). WAVE 2 OPEN: fmt/clippy jobs still run chore setup on macos-latest which cannot work on this Windows-only fork (pre-existing 404, now clear no-sha256 error) - fix-build tasked (tracked as fix 39). | Original: Engine tests exist but ne"
+    },
+    {
+      "id": 14,
+      "severity": "should",
+      "area": "ci",
+      "title": "Manual Release dispatch skips every tag check",
+      "files": [
+        ".github/workflows/release.yml"
+      ],
+      "fix": "Run the same main-tip / semver / existing-release checks in the workflow_dispatch branch, or restrict dispatch to main.",
+      "status": "done",
+      "wave": 1,
+      "notes": "release.yml dispatch branch now refuses non-main refs, validates X.Y.Z, checks HEAD == origin/main tip, refuses existing v$version tag/release; regex live-tested (accepts 3.5.1, rejects 3.5.1-beta/9.9/v3.5.1). | Original: Dispatch reads version straight from tauri.conf.json; a 9.9.9 on a feature branch would publish unmerged code."
+    },
+    {
+      "id": 15,
+      "severity": "should",
+      "area": "tauri-capabilities",
+      "title": "updater:default lets the webview install updates directly",
+      "files": [
+        "desktop/src-tauri/capabilities/main.json"
+      ],
+      "fix": "Delete the \"updater:default\" line (line 52). Frontend never imports the updater plugin (grep-verified).",
+      "status": "done",
+      "wave": 1,
+      "notes": "updater:default line deleted from capabilities/main.json (verified gone via grep). | Original: One-line deletion; package stays signature-verified so impact was an unwanted restart."
+    },
+    {
+      "id": 16,
+      "severity": "should",
+      "area": "tauri-backend",
+      "title": "Missing engine binary falls back to unverified PATH binary",
+      "files": [
+        "desktop/src-tauri/src/cmd/server_cmd.rs"
+      ],
+      "fix": "Delete the which::which PATH fallback (lines ~131-132) and fail with the existing reinstall message, or verify the binary before spawning.",
+      "status": "done",
+      "wave": 1,
+      "notes": "which::which PATH fallback deleted from server_cmd.rs; which still used in ffmpeg.rs so Cargo.toml untouched; cargo check + 265 tests pass. | Original: AV quarantine of the bundled binary is a known recurring event (#1354, #1768)."
+    },
+    {
+      "id": 17,
+      "severity": "should",
+      "area": "i18n",
+      "title": "i18n staleness hash depends on line endings",
+      "files": [
+        "scripts/content_i18n.py",
+        "i18n/changelog/**",
+        "i18n/docs/**"
+      ],
+      "fix": "Hash normalized text (read_text(utf-8).encode(utf-8)) instead of raw bytes, then re-stamp once so all stamped hashes match.",
+      "status": "done",
+      "wave": 1,
+      "notes": "source_hash now hashes normalized text (read_text(utf-8).encode(utf-8)); stamp preserves per-file line endings via new load()/save(). KEY INSIGHT: re-stamp touched 0 files - repo stamps were already LF-based; the 28 false-stale warnings came purely from hashing raw CRLF working-tree bytes. Audit stale count 28 -> 0, git diff i18n/ empty. | Original: Verified: stamped bab9df8107a8 = LF hash; raw-bytes hash 7685f9be348f on this CRLF checkout. ~73 changelogs x 14 locales currently false-stale."
+    },
+    {
+      "id": 18,
+      "severity": "should",
+      "area": "website",
+      "title": "Production website has no language switcher",
+      "files": [
+        "website/src/components/Nav.tsx"
+      ],
+      "fix": "Delete the import.meta.env.DEV && wrapper around LanguageSelector (and the now-pointless showDevBadge prop).",
+      "status": "done",
+      "wave": 1,
+      "notes": "import.meta.env.DEV wrapper deleted in Nav.tsx; showDevBadge prop removed from LanguageSelector.tsx; website tsc + vitest pass. | Original: Owner confirmed bug, not a decision. 14 locales ship."
+    },
+    {
+      "id": 19,
+      "severity": "nice",
+      "area": "dead-code",
+      "title": "Dead code, ~730 lines",
+      "files": [
+        "desktop/src/pages/home/audio-player.tsx",
+        "desktop/src/pages/home/audio-visualizer.tsx",
+        "desktop/src/pages/home/audio-input.tsx",
+        "desktop/src/pages/home/progress-panel.tsx",
+        "desktop/src/pages/home/hooks/use-media-selection.ts",
+        "desktop/src/components/advanced-transcribe.tsx",
+        "website/src/lib/latestRelease.ts",
+        "website/src/lib/i18n.ts (safeTranslate)",
+        "website/src/lib/i18n.test.ts",
+        "handoff/pwa/src/lib/outbox.ts (outboxCount)",
+        "handoff/pwa/src/lib/use-wake-lock.ts (isHeld)"
+      ],
+      "fix": "Delete the files/exports after re-grepping for importers; remove the two unused preference fields (skipIfExists, saveNextToAudioFile). Fix 8 first so files gets a real reader.",
+      "status": "done",
+      "wave": 1,
+      "notes": "WAVE 2 COMPLETE: advanced-options-button.tsx deleted after repo-wide re-grep (zero live references; collateral imports all have other live callers; 'tuning' section alive independently). tsc PASS + bootstrap.test 5/5. Total dead code removed across waves: ~745 lines. | Earlier: Deleted: 6 frontend files (pages/home/* + advanced-transcribe.tsx; live hooks moved to pages/main/hooks/, pages/home/ gone), website latestRelease.ts, safeTranslate+MessageFunction, PWA outboxCount + isHeld; skipIfExists/saveNextToAudioFile removed from preference.tsx (no src-tauri readers). i18n.test.ts trimmed not deleted (live supportedWebsiteLocales coverage). WAVE 2 OPEN: advanced-options-but"
+    },
+    {
+      "id": 20,
+      "severity": "nice",
+      "area": "tauri-backend",
+      "title": "COMMIT_HASH trailing newline; build panics without git",
+      "files": [
+        "desktop/src-tauri/build.rs"
+      ],
+      "fix": "trim() the git rev-parse output; fall back to \"unknown\" when git fails instead of unwrap-panicking.",
+      "status": "done",
+      "wave": 1,
+      "notes": "build.rs commit_hash trims output, falls back to 'unknown' on spawn failure/non-zero exit/empty output; cargo check + tests pass. | Original: Analytics currently sends vibe_commit with a trailing \\n."
+    },
+    {
+      "id": 21,
+      "severity": "left-out",
+      "area": "ci",
+      "title": "Server releases publish before assets exist; --clobber allows silent replacement",
+      "files": [
+        ".github/workflows/server-release.yml"
+      ],
+      "fix": "Create the release as a draft, upload all legs, publish in a final job (same pattern release.yml uses); script the linux-amd64 asset mirror inside the workflow instead of docs/FORK.md step 2.",
+      "status": "done",
+      "wave": 1,
+      "notes": "server-release.yml: draft:true on create-release; new mirror-linux-amd64 job (copies asset from newest other server-v* release into draft, --clobber); new publish-release job (needs [build-and-upload, mirror-linux-amd64]) runs gh release edit --draft=false; FORK.md step 2 -> one sentence. Mirror picker live-tested (server-v0.6.20 for VERSION=server-v0.6.21). | Original: Partial public releases possible today; manual linux-amd64 copy step blocks releases when forgotten."
+    },
+    {
+      "id": 22,
+      "severity": "left-out",
+      "area": "ci",
+      "title": "Test Release picks the wrong release and has impossible legs",
+      "files": [
+        ".github/workflows/test-release.yml"
+      ],
+      "fix": "Filter the empty-tag picker to ^v[0-9] app tags; delete or guard the 4 macOS/Linux legs this Windows-only fork can never pass.",
+      "status": "done",
+      "wave": 1,
+      "notes": "WAVE 2 COMPLETE: orphaned if-guarded macOS/Linux test steps removed from test-release.yml (3 steps); remaining 5 steps all reachable on the 2 Windows legs. yaml + bash -n PASS. | Earlier: test-release.yml: 4 macOS/Linux matrix legs deleted (live v3.5.1 Windows-only confirmed); picker filters ^v[0-9] + --exclude-drafts, live-tested returns v3.5.1 skipping server-v0.6.21. WAVE 2 follow-up: remove now-unreachable if-guarded mac/linux test steps (fix-build tasked). | Original: gh release list --limit 1 grabbed server-v0.6.21 between app releases; mac/linux legs are guaranteed red."
+    },
+    {
+      "id": 23,
+      "severity": "left-out",
+      "area": "server",
+      "title": "Non-stream transcription and model loading block the async executor",
+      "files": [
+        "server/crates/vibe-server/src/transcription.rs",
+        "server/crates/vibe-server/src/server/routes/models.rs"
+      ],
+      "fix": "Wrap both blocking bodies in tokio::task::spawn_blocking, like stream.rs and model_metadata already do.",
+      "status": "done",
+      "wave": 1,
+      "notes": "Non-stream transcription body + load_model wrapped in spawn_blocking (JoinError -> 500), matching stream.rs/model_metadata pattern; cargo check + 67 tests pass. | Original: On 2-core machines /health stops answering during a transcription + model load."
+    },
+    {
+      "id": 24,
+      "severity": "left-out",
+      "area": "meeting-detect",
+      "title": "pactl spawned every 500 ms with no timeout; drop joins forever",
+      "files": [
+        "crates/meeting-detect/src/mic.rs",
+        "crates/meeting-detect/src/lib.rs"
+      ],
+      "fix": "Spawn pactl with a timeout-and-kill; skip the poll when nothing changed; make stop_inner not join unboundedly.",
+      "status": "done",
+      "wave": 1,
+      "notes": "mic.rs run_with_timeout (try_wait poll 10ms, kill+reap at PACTL_TIMEOUT=5s, stdout drained on reader thread) + LastPoll output-identity cache; lib.rs stop_inner bounded wait (STOP_WAIT=1s) then detach. Interpretation accepted by coordinator: output-identity cache rather than poll backoff (preserves detection latency). 24/24 meeting-detect tests pass incl 3 new; Linux module type-checked via --target x86_64-unknown-linux-gnu. Live pactl on real Linux NOT verified (no Linux host). | Original: A wedged PulseAudio/PipeWire hangs app shutdown."
+    },
+    {
+      "id": 25,
+      "severity": "left-out",
+      "area": "desktop-frontend",
+      "title": "Cancel produces two different outcomes",
+      "files": [
+        "desktop/src/pages/main/hooks/use-transcribe-queue.ts"
+      ],
+      "fix": "Check abort flags before patching done/persisting on the resolve path; mark cancelled on both paths (keep segments for display if wanted).",
+      "status": "done",
+      "wave": 1,
+      "notes": "Resolve path checks abort flags BEFORE patching done/persist/export; cancelled jobs keep partial segments for display, never saved/exported/counted finished; reject path already cancelled. | Original: Same click currently yields done+partial-saved or cancelled+nothing depending on backend timing."
+    },
+    {
+      "id": 26,
+      "severity": "left-out",
+      "area": "desktop-frontend",
+      "title": "Batch summary waits a fixed 50 ms for auto-exports",
+      "files": [
+        "desktop/src/pages/main/hooks/use-transcribe-queue.ts"
+      ],
+      "fix": "Store the run's export promises in a ref and await Promise.allSettled instead of setTimeout(50).",
+      "status": "done",
+      "wave": 1,
+      "notes": "runExportsRef collects run's autoExportJob promises; batch summary awaits Promise.allSettled instead of setTimeout(50). | Original: PDF exports take hundreds of ms; counts reported as 0; late exports leak across runs."
+    },
+    {
+      "id": 27,
+      "severity": "left-out",
+      "area": "server",
+      "title": "CLI and HTTP disagree on word_timestamps semantics",
+      "files": [
+        "server/crates/vibe-server/src/cli.rs",
+        "server/crates/vibe-server/src/transcription.rs"
+      ],
+      "fix": "Pick one semantics and apply it in both, or rename the HTTP field to say it only annotates.",
+      "status": "done",
+      "wave": null,
+      "notes": "OWNER DECISION 2026-12-30: leave both behaviors, document the difference. Doc note added to server/README.md explaining CLI --word-timestamps emits one-word segments while the HTTP API field only annotates words within full-sentence segments. | Earlier: Untouched per plan. Changing HTTP to match CLI (one-word segments) would change the desktop app's subtitle output (desktop calls the HTTP API). Needs owner call. | Original: Changing HTTP to match CLI (one-word segments) would change the desktop app's subtitle output, which calls the HTTP API. Needs"
+    },
+    {
+      "id": 28,
+      "severity": "left-out",
+      "area": "server",
+      "title": "Stream events queue in an unbounded channel",
+      "files": [
+        "server/crates/vibe-server/src/stream.rs"
+      ],
+      "fix": "Use a bounded channel and treat full as cancel, same as closed today.",
+      "status": "done",
+      "wave": 1,
+      "notes": "stream.rs unbounded_channel -> bounded channel(256) + ReceiverStream; try_send maps Full AND Closed to cancel; should_abort keeps only is_closed + abort flags (full queue with healthy reader must not spuriously cancel). | Original: A client that stops reading but keeps the socket open grows server memory for hours."
+    },
+    {
+      "id": 29,
+      "severity": "left-out",
+      "area": "server",
+      "title": "/skill reflects the Host header",
+      "files": [
+        "server/crates/vibe-server/src/server/routes/skill.rs"
+      ],
+      "fix": "Build the base URL from the bound socket address, not the request Host header.",
+      "status": "done",
+      "wave": 1,
+      "notes": "skill.rs base URL from local_addr (unspecified bind IP -> loopback of same family); Host header no longer reflected; template documents auth header + model-path gate. | Original: Low impact (served as text/markdown); hygiene."
+    },
+    {
+      "id": 30,
+      "severity": "left-out",
+      "area": "tauri-backend",
+      "title": "Every audio download leaks an event listener",
+      "files": [
+        "desktop/src-tauri/src/cmd/ytdlp.rs"
+      ],
+      "fix": "Capture the EventId from app_handle.once(\"ytdlp-cancel\") and unlisten when the command returns, same pattern as AbortListener in transcribe.rs.",
+      "status": "done",
+      "wave": 1,
+      "notes": "ytdlp.rs CancelListener (Drop -> unlisten, mirrors AbortListener) captures EventId, held to end of download_audio; every exit path unlistens. | Original: Same bug class already fixed in transcribe.rs; unbounded growth over the app's life."
+    },
+    {
+      "id": 31,
+      "severity": "left-out",
+      "area": "scripts",
+      "title": "channel.py version comparison diverges from app_version.py; release scripts untested",
+      "files": [
+        "scripts/channel.py",
+        "scripts/sign.py"
+      ],
+      "fix": "Reuse app_version.py's SEMVER regex in channel.py (3.3 vs 3.3.0, abc traceback, 3.5.1-beta == 3.5.1 today); add one small test file each for channel.py comparison and sign.py auth/sanitize paths.",
+      "status": "done",
+      "wave": 1,
+      "notes": "channel.py imports SEMVER from app_version.py; clean ValueError -> parser.error exit 2 (no traceback); beta decision documented on version_key: SemVer precedence, 3.5.1-beta sorts BEFORE 3.5.1, suffixes lexicographic. New channel_test.py 6/6 pass; live CLI checks pass (abc/3.3 clean exit 2, beta guard fires before network). | Original: channel.py decides what version the whole user base updates to."
+    },
+    {
+      "id": 32,
+      "severity": "left-out",
+      "area": "i18n",
+      "title": "check_i18n.py never checks website locales against inlang settings",
+      "files": [
+        "scripts/check_i18n.py"
+      ],
+      "fix": "Mirror the desktop check (line 52): compare sorted i18n/website/ file stems to website/project.inlang/settings.json locales. Three lines.",
+      "status": "done",
+      "wave": 1,
+      "notes": "check_i18n.py +3 lines compare_website_locales (sorted i18n/website/*.json stems vs website/project.inlang/settings.json); script exit 0, website check passes 15 files == 15 locales. | Original: A complete xx-YY.json passes the audit but paraglide never emits it."
+    },
+    {
+      "id": 33,
+      "severity": "left-out",
+      "area": "handoff",
+      "title": "README claims no server in the middle; all phone traffic is relayed",
+      "files": [
+        "handoff/README.md"
+      ],
+      "fix": "One sentence stating the relay path (n0 relays, browsers cannot hole-punch) and that the desktop endpoint ID is published to pkarr.",
+      "status": "done",
+      "wave": 1,
+      "notes": "handoff/README.md: relay sentence added (n0 relays, browsers cannot hole-punch, E2E encrypted but relays see metadata, endpoint ID on pkarr); contradicting 'no server in the middle' clause and 'direct' removed from intro. | Original: Privacy-sensitive users make decisions on a false statement; traffic is E2E encrypted but relayed."
+    },
+    {
+      "id": 34,
+      "severity": "left-out",
+      "area": "scripts",
+      "title": "website_links.py labels a Linux aarch64 .deb as darwin-aarch64",
+      "files": [
+        "scripts/website_links.py"
+      ],
+      "fix": "Map aarch64/arm64 in .deb names to linux-aarch64 (line 32, verified) and add linux-aarch64 to the website arch union when next touched.",
+      "status": "done",
+      "wave": 1,
+      "notes": "website_links.py: .deb with aarch64 OR arm64 -> linux-aarch64 else linux-x86_64; get_asset_info live-tested (_arm64.deb/_aarch64.deb -> linux-aarch64, _amd64.deb -> linux-x86_64). Arch-union addition moot (union lived only in deleted latestRelease.ts). | Original: Dormant: this fork ships no .deb today; wrong the day a Linux asset appears."
+    },
+    {
+      "id": 35,
+      "severity": "left-out",
+      "area": "i18n",
+      "title": "content_i18n.py crashes on beta changelog filenames",
+      "files": [
+        "scripts/content_i18n.py"
+      ],
+      "fix": "Skip or cleanly report non-numeric version stems (3.6.0-beta.md) instead of a ValueError traceback. Two lines.",
+      "status": "done",
+      "wave": 1,
+      "notes": "content_i18n.py version_key returns None for non-numeric stems; stem_sort_key sorts numeric by version, non-numeric last; english_releases skips beta stems; synthetic 3.6.0-beta.md fixture audits without ValueError. | Original: Project ships betas; JS side tolerates the same input."
+    },
+    {
+      "id": 36,
+      "severity": "left-out",
+      "area": "ci",
+      "title": "Unreachable Linux/macOS steps in server-libs.yml",
+      "files": [
+        ".github/workflows/server-libs.yml"
+      ],
+      "fix": "Delete the if: blocks that can never run (matrix is Windows-only). ~20 lines.",
+      "status": "done",
+      "wave": 1,
+      "notes": "server-libs.yml: Linux x64/ARM64 Vulkan + macOS Intel LLVM blocks deleted (14 lines); Windows GNU blocks kept (live windows_lib_flavor matrix dimension). | Original: Also noted by auditors: stale export_data.py name in export_analytics.py docstring; darwin/linux-arm64 chore setup mappings that 404 on this Windows-only fork; JWT-in-URL in export_analytics.py."
+    },
+    {
+      "id": 37,
+      "severity": "left-out",
+      "area": "ci",
+      "title": "server-test.yml has 3 legs that can never pass",
+      "files": [
+        ".github/workflows/server-test.yml"
+      ],
+      "fix": "Delete the ubuntu-24.04-arm, macos-15 and macos-15-intel matrix legs (live server-v0.6.21 has NO darwin and NO linux-arm64 assets - verified via gh: only linux-amd64, win-amd64 zip+exe, win-arm64 zip+exe). Keep ubuntu-24.04 + windows-latest.",
+      "status": "done",
+      "wave": 2,
+      "notes": "WAVE 2 COMPLETE: ubuntu-24.04-arm, macos-15, macos-15-intel legs deleted from server-test.yml with explanatory comment; remaining ubuntu-24.04 + windows-latest legs verified against the live server-v0.6.21 asset list - fix-build downloaded the live windows zip, confirmed ['ffmpeg.exe','vibe-server.exe'] at zip root (Expand-Archive + .\\vibe-server.exe correct) and re-matched its sha256 against the wave-1 lock entry. yaml + bash -n PASS. | Earlier: Found during integration; user attached this file twice. fix-build tasked."
+    },
+    {
+      "id": 38,
+      "severity": "left-out",
+      "area": "desktop-frontend",
+      "title": "32 frontend tests fail on pristine HEAD (pre-existing)",
+      "files": [
+        "desktop/src/pages/main/hooks/use-transcribe-queue.test.ts",
+        "desktop/src (6 files with localStorage env failures)"
+      ],
+      "fix": "Investigate separately: 5 queue tests ('errors that stop the run') + 27 localStorage-undefined environment failures in 6 untouched files; verified via git stash round-trip that all 32 fail identically at HEAD. Not caused by the audit fixes.",
+      "status": "declined",
+      "wave": null,
+      "notes": "OWNER DECISION 2026-12-30: handle the 32 pre-existing frontend test failures in a separate pass, not in this commit. They fail identically on pristine HEAD (verified via stash round-trip) and are unrelated to the audit fixes. | Earlier: Found by fix-frontend during verification. Full suite otherwise 324 passed. Owner should decide whether to fix the test env / queue behavior tests in a separate pass."
+    },
+    {
+      "id": 39,
+      "severity": "left-out",
+      "area": "ci",
+      "title": "lint_rust fmt/clippy jobs run chore setup on macos-latest (cannot work on this fork)",
+      "files": [
+        ".github/workflows/lint_rust.yml"
+      ],
+      "fix": "Minimal fix: move fmt/clippy jobs to windows-latest (like the new server job) or drop the chore setup / Fetch-the-sidecars dependency if not needed - fix-build to judge from the steps.",
+      "status": "done",
+      "wave": 2,
+      "notes": "WAVE 2 COMPLETE (folded into fix 13): fmt job needed no change; clippy job moved to windows-latest. See fix 13 notes. | Earlier: Pre-existing breakage noticed by fix-build: no darwin sidecar asset exists; before fix 7 it 404'd, now fails fast with the no-sha256 message. Fork has zero pull_request runs on record."
+    }
+  ],
+  "last_updated": "2026-12-30 (final: all 39 resolved - 37 done, 2 declined by owner decision; committed and pushed to origin main)",
+  "wave2_open": [],
+  "wave3_open": [],
+  "resolution": "36 implemented + fix 27 documented = 37 done; fixes 2/2b and 38 declined by owner decision 2026-12-30."
+}

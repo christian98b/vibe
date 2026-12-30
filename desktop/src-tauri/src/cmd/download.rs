@@ -386,7 +386,7 @@ pub(super) async fn download_to_partial(
     let app_handle_listener = app_handle.clone();
     let listener_id = app_handle.listen("abort_download", move |_| {
         if show_system_progress {
-            set_progress_bar(&app_handle_listener, None).log_error();
+            set_progress_bar(&app_handle_listener, None, None).log_error();
         }
         abort_listener.store(true, Ordering::Relaxed);
     });
@@ -402,7 +402,8 @@ pub(super) async fn download_to_partial(
         reported = Some(downloaded);
         let percentage = (downloaded as f64 / total as f64) * 100.0;
         if show_system_progress {
-            set_progress_bar(app_handle, Some(percentage)).log_error();
+            // A model download is not a transcription: no job id, so the queue ignores the event.
+            set_progress_bar(app_handle, Some(percentage), None).log_error();
         }
         if let Some(window) = app_handle.get_webview_window("main") {
             window.emit("download_progress", (downloaded, total)).log_error();
@@ -416,7 +417,7 @@ pub(super) async fn download_to_partial(
 
     app_handle.unlisten(listener_id);
     if show_system_progress {
-        set_progress_bar(app_handle, None).log_error();
+        set_progress_bar(app_handle, None, None).log_error();
     }
     if result? == DownloadOutcome::Cancelled {
         return Ok(DownloadOutcome::Cancelled);

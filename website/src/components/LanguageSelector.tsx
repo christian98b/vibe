@@ -7,11 +7,9 @@ interface LanguageSelectorProps {
 	locale: Locale
 	availableLocales: readonly Locale[]
 	onLocaleChange: (locale: Locale) => void
-	/** Renders a tiny muted "dev" badge next to the trigger. */
-	showDevBadge?: boolean
 }
 
-export default function LanguageSelector({ locale, availableLocales, onLocaleChange, showDevBadge = false }: LanguageSelectorProps) {
+export default function LanguageSelector({ locale, availableLocales, onLocaleChange }: LanguageSelectorProps) {
 	const [open, setOpen] = useState(false)
 	const menuRef = useRef<HTMLLIElement>(null)
 	const languageNames = new Intl.DisplayNames([locale], { type: 'language' })
@@ -33,13 +31,6 @@ export default function LanguageSelector({ locale, availableLocales, onLocaleCha
 				onClick={() => setOpen((value) => !value)}
 				className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring">
 				<Languages aria-hidden="true" className="size-4" />
-				{showDevBadge && (
-					<span
-						dir="ltr"
-						className="rounded-full border border-border px-1.5 py-px font-mono text-[9px] leading-[1.4] tracking-[0.08em] text-muted-foreground uppercase">
-						dev
-					</span>
-				)}
 			</button>
 			{open && (
 				<div className="absolute top-full end-0 z-50 mt-2 min-w-52 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg">

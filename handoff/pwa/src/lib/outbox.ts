@@ -118,11 +118,6 @@ export async function deleteEntry(id: string): Promise<void> {
 	await db.delete(STORE, id)
 }
 
-export async function outboxCount(): Promise<number> {
-	const db = await getDB()
-	return db.count(STORE)
-}
-
 /**
  * Persist a freshly captured recording. Throws `OutboxFullError` when a cap
  * would be exceeded and on `QuotaExceededError` — never resolves silently

@@ -4,6 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
+import { trackTranscribeCancelled, trackTranscribeSucceeded } from '~/lib/analytics'
 import { reportEngineMissing } from '~/lib/engine'
 import { ErrorModalContext } from '~/providers/error-modal'
 import { reconcileProjectName, useTranscribeQueue } from './use-transcribe-queue'
@@ -102,18 +103,47 @@ describe('transcription identity', () => {
 
 	it('drops the streamed lines when the backend runs the job again, and only for that job', async () => {
 		const { result, jobId } = await startOne()
-		deliver('new_segment', segment('first try'))
-		deliver('transcribe_progress', 40)
+		deliver('new_segment', { jobId, segment: segment('first try') })
+		deliver('transcribe_progress', { jobId, progress: 40 })
 		deliver('transcribe_restart', 'another-job')
 		expect(result.current.jobs[0].segments).toHaveLength(1)
 
 		deliver('transcribe_restart', jobId)
 		expect(result.current.jobs[0]).toMatchObject({ segments: [], progress: 0, stage: 'preparing', status: 'running' })
 
-		deliver('new_segment', segment('on the cpu'))
+		deliver('new_segment', { jobId, segment: segment('on the cpu') })
 		await act(async () => tauri.finishTranscribe?.({ segments: [segment('on the cpu')], processing_time_sec: 1 }))
 		await waitFor(() => expect(result.current.jobs[0].status).toBe('done'))
 		expect(result.current.jobs[0].segments.map((s) => s.text)).toEqual(['on the cpu'])
+	})
+
+	it('ignores stream events tagged with another job id', async () => {
+		const { result, jobId } = await startOne()
+		deliver('new_segment', { jobId: 'another-job', segment: segment('stray') })
+		deliver('transcribe_progress', { jobId: 'another-job', progress: 40 })
+		deliver('transcribe_stage', { jobId: 'another-job', stage: 'transcribing' })
+		deliver('transcribe_progress', { jobId: null, progress: 55 })
+		expect(result.current.jobs[0].segments).toHaveLength(0)
+		expect(result.current.jobs[0].progress).toBe(0)
+		expect(result.current.jobs[0].stage).toBe('preparing')
+
+		deliver('new_segment', { jobId, segment: segment('mine') })
+		deliver('transcribe_progress', { jobId, progress: 40 })
+		expect(result.current.jobs[0].segments.map((s) => s.text)).toEqual(['mine'])
+		expect(result.current.jobs[0].progress).toBe(40)
+	})
+
+	it('marks the job cancelled, not done, when an aborted transcription resolves with partial segments', async () => {
+		vi.mocked(trackTranscribeCancelled).mockClear()
+		vi.mocked(trackTranscribeSucceeded).mockClear()
+		const { result } = await startOne()
+		act(() => result.current.cancelCurrent())
+		await act(async () => tauri.finishTranscribe?.({ segments: [segment('partial')] }))
+		await waitFor(() => expect(result.current.jobs[0].status).toBe('cancelled'))
+		// The partial segments stay for display; the run counts nothing as finished or saved.
+		expect(result.current.jobs[0].segments.map((s) => s.text)).toEqual(['partial'])
+		expect(trackTranscribeCancelled).toHaveBeenCalledTimes(1)
+		expect(trackTranscribeSucceeded).not.toHaveBeenCalled()
 	})
 
 	it('starting anew while a file runs keeps it running and queues the next behind it (#1477)', async () => {

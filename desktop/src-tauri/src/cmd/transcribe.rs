@@ -119,7 +119,7 @@ impl AbortListener {
             let app_handle_c = app_handle.clone();
             app_handle.listen("abort_transcribe", move |event| {
                 if abort_targets(event.payload(), &transcription_id) {
-                    let _ = set_progress_bar(&app_handle_c, None);
+                    let _ = set_progress_bar(&app_handle_c, None, Some(transcription_id.as_str()));
                     abort.store(true, Ordering::Relaxed);
                 }
             })
@@ -239,7 +239,7 @@ pub async fn transcribe(
     // Set once the model has been reloaded on the CPU: the path of that model.
     let mut retried: Option<Option<String>> = None;
     loop {
-        let failure = match run_attempt(&app_handle, &options, &server_state, &abort).await {
+        let failure = match run_attempt(&app_handle, &options, &server_state, &abort, transcription_id.as_deref()).await {
             Ok(transcript) => {
                 if let Some(model) = retried.as_ref().filter(|_| !abort.load(Ordering::Relaxed)) {
                     emit_gpu_fallback_result(&app_handle, model, true, &transcription_id);
@@ -278,10 +278,10 @@ pub async fn transcribe(
         app_handle
             .emit_to("main", "transcribe_restart", transcription_id.as_deref())
             .log_error();
-        let _ = set_progress_bar(&app_handle, Some(0.0));
+        let _ = set_progress_bar(&app_handle, Some(0.0), transcription_id.as_deref());
         if let Err(reload_error) = super::server_cmd::reload_loaded_model_on_cpu(&app_handle).await {
             tracing::error!("reloading the model on the CPU failed: {reload_error:#}");
-            let _ = set_progress_bar(&app_handle, None);
+            let _ = set_progress_bar(&app_handle, None, transcription_id.as_deref());
             emit_gpu_fallback_result(&app_handle, &model, false, &transcription_id);
             return Err(CommandError {
                 code: failure.error.code,
@@ -290,7 +290,7 @@ pub async fn transcribe(
         }
         if abort.load(Ordering::Relaxed) {
             // Cancelled during the reload: an abort resolves like one mid-stream, with what it has.
-            let _ = set_progress_bar(&app_handle, None);
+            let _ = set_progress_bar(&app_handle, None, transcription_id.as_deref());
             return Ok(Transcript {
                 processing_time_sec: 0,
                 segments: Vec::new(),
@@ -300,11 +300,13 @@ pub async fn transcribe(
 }
 
 /// One pass over the server's event stream, forwarding progress and segments to the window.
+/// Every event carries `transcription_id` so the window can apply it only to the job it belongs to.
 async fn run_attempt(
     app_handle: &tauri::AppHandle,
     options: &TranscribeOptions,
     server_state: &State<'_, Mutex<ServerState>>,
     abort: &AtomicBool,
+    transcription_id: Option<&str>,
 ) -> Result<Transcript, AttemptError> {
     // Read per attempt: a CPU retry runs against a freshly spawned process on a new port.
     let (client, base_url) = {
@@ -339,10 +341,16 @@ async fn run_attempt(
         match event_result {
             Ok(event) => match event {
                 ServerEvent::Stage { stage } => {
-                    app_handle.emit_to("main", "transcribe_stage", stage).log_error();
+                    app_handle
+                        .emit_to(
+                            "main",
+                            "transcribe_stage",
+                            serde_json::json!({ "jobId": transcription_id, "stage": stage }),
+                        )
+                        .log_error();
                 }
                 ServerEvent::Progress { progress } => {
-                    let _ = set_progress_bar(app_handle, Some(progress.into()));
+                    let _ = set_progress_bar(app_handle, Some(progress.into()), transcription_id);
                 }
                 ServerEvent::Segment {
                     start,
@@ -352,7 +360,13 @@ async fn run_attempt(
                     words,
                 } => {
                     let segment = Segment::from_server(start, end, text, speaker, words);
-                    app_handle.emit_to("main", "new_segment", segment.clone()).log_error();
+                    app_handle
+                        .emit_to(
+                            "main",
+                            "new_segment",
+                            serde_json::json!({ "jobId": transcription_id, "segment": segment }),
+                        )
+                        .log_error();
                     segments.push(segment);
                 }
                 ServerEvent::Result { .. } => {
@@ -361,7 +375,7 @@ async fn run_attempt(
                 }
                 ServerEvent::Error { code, message } => {
                     tracing::error!("vibe-server transcription error: {}", message);
-                    let _ = set_progress_bar(app_handle, None);
+                    let _ = set_progress_bar(app_handle, None, transcription_id);
                     return Err(AttemptError::alive(CommandError {
                         code: code.unwrap_or_else(|| "internal_error".to_string()),
                         message,
@@ -370,13 +384,13 @@ async fn run_attempt(
             },
             Err(e) => {
                 tracing::error!("stream error: {:?}", e);
-                let _ = set_progress_bar(app_handle, None);
+                let _ = set_progress_bar(app_handle, None, transcription_id);
                 return Err(transcribe_error(server_state, e).await);
             }
         }
     }
 
-    let _ = set_progress_bar(app_handle, None);
+    let _ = set_progress_bar(app_handle, None, transcription_id);
 
     if !abort.load(Ordering::Relaxed) && !completed {
         // A stream that just stops is almost always the sidecar dying under it;

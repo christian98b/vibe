@@ -15,14 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
-            pattern: vibe_aarch64.app.tar.gz
-          - runner: macos-15-intel
-            pattern: vibe_x64.app.tar.gz
-          - runner: ubuntu-24.04
-            pattern: "vibe_*_amd64.deb"
-          - runner: ubuntu-24.04-arm
-            pattern: "vibe_*_arm64.deb"
+          # This fork ships Windows-only installers (docs/FORK.md); the macOS and
+          # Linux legs had no assets to download and could never pass.
           - runner: windows-latest
             pattern: "vibe_*_x64-setup.exe"
           - runner: windows-11-arm
@@ -48,33 +42,17 @@ jobs:
         run: |
           tag="${{ inputs.tag }}"
           if [ -z "$tag" ]; then
-            tag=$(gh release list --repo ${{ github.repository }} --limit 1 --json tagName --jq '.[0].tagName')
+            # Newest app release only: server-v* and libraries-ggml-* tags carry
+            # no installers, and a draft may be half-uploaded.
+            tag=$(gh release list --repo ${{ github.repository }} --limit 30 --exclude-drafts --json tagName --jq '.[].tagName' | grep -E '^v[0-9]' | head -1)
           fi
           echo "Downloading from release: $tag"
           gh release download "$tag" --repo ${{ github.repository }} --pattern "${{ matrix.pattern }}"
-
-      - name: Download tiny whisper model
-        if: runner.os != 'Windows'
-        shell: bash
-        run: wget -q https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin
 
       - name: Download tiny whisper model (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: C:\msys64\usr\bin\wget.exe --progress=bar:force:noscroll https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin -O ggml-tiny.bin
-
-      - name: Extract and test (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          tar xzf ${{ matrix.pattern }}
-          ./vibe.app/Contents/MacOS/vibe transcribe ggml-tiny.bin server/fixtures/short.mp4
-
-      - name: Install and test (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb ./${{ matrix.pattern }}
-          xvfb-run -a vibe transcribe ggml-tiny.bin server/fixtures/short.mp4
 
       - name: Install and test (Windows)
         if: runner.os == 'Windows'

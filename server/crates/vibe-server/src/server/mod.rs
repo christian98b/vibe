@@ -1,3 +1,4 @@
+mod auth;
 mod diarization;
 mod form;
 pub(crate) mod format;
@@ -24,13 +25,18 @@ use whisper_rs::ContextOptions;
 
 use crate::cli::AppConfig;
 
-const MAX_UPLOAD_SIZE: usize = 15 << 30;
+/// Largest upload accepted, in bytes. 1 GiB covers any realistic recording in any
+/// common format — hours of compressed audio, or ~9 h of raw 16 kHz mono WAV — while
+/// the decoded-length cap in `audio.rs` bounds what an upload can expand to in memory.
+const MAX_UPLOAD_SIZE: usize = 1 << 30;
 
 #[derive(Clone)]
 pub(super) struct AppState {
     inner: Arc<Mutex<ServerState>>,
     unload_timeout: unload_timeout::UnloadTimeoutRuntime,
     config: AppConfig,
+    /// The address the server bound; what `/skill` names as the base URL.
+    local_addr: SocketAddr,
 }
 
 pub(super) struct ServerState {
@@ -129,32 +135,49 @@ pub async fn serve(
         server_state.load_model(model, -1, Some(false))?;
     }
 
+    // One token per run unless the parent chose one through the env; it gates every
+    // route but /health and /ready, and the ready line hands it to the starter.
+    let auth_token = auth::token_from_env_or_generate()?;
+
+    let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
+    let addr = listener.local_addr()?;
+
     let inner = Arc::new(Mutex::new(server_state));
     let state = AppState {
         unload_timeout: unload_timeout::UnloadTimeoutRuntime::start(unload_timeout, Arc::clone(&inner)),
         inner,
         config,
+        local_addr: addr,
     };
     let ready_config = state.config;
     let app = Router::new()
+        // Routes that stay open: /health and /ready for a parent or load balancer, and
+        // the Swagger docs — the desktop opens them in the system browser, which cannot
+        // carry the Authorization header. They serve static, public documentation of the
+        // API; everything that touches state stays gated in the group below.
         .route("/health", get(routes::health::health))
         .route("/ready", get(routes::health::ready))
-        .route("/skill", get(routes::skill::skill))
-        .route("/v1/models/load", post(routes::models::load_model))
-        .route("/v1/models/metadata", post(routes::models::model_metadata))
-        .route(
-            "/v1/models",
-            delete(routes::models::unload_model).get(routes::models::list_models),
-        )
-        .route("/v1/audio/transcriptions", post(routes::transcriptions::transcriptions))
         .merge(SwaggerUi::new("/docs").url("/openapi.json", ApiDoc::openapi()))
+        .merge(
+            Router::new()
+                .route("/skill", get(routes::skill::skill))
+                .route("/v1/models/load", post(routes::models::load_model))
+                .route("/v1/models/metadata", post(routes::models::model_metadata))
+                .route(
+                    "/v1/models",
+                    delete(routes::models::unload_model).get(routes::models::list_models),
+                )
+                .route("/v1/audio/transcriptions", post(routes::transcriptions::transcriptions))
+                .layer(axum::middleware::from_fn_with_state(
+                    Arc::<str>::from(auth_token.as_str()),
+                    auth::require_auth,
+                )),
+        )
         .layer(DefaultBodyLimit::max(MAX_UPLOAD_SIZE))
         .layer(TraceLayer::new_for_http())
         .with_state(state);
 
-    let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
-    let addr = listener.local_addr()?;
-    print_ready(addr, ready_config)?;
+    print_ready(addr, ready_config, &auth_token)?;
 
     axum::serve(listener, app).with_graceful_shutdown(shutdown_signal()).await?;
     Ok(())
@@ -181,7 +204,7 @@ async fn shutdown_signal() {
     }
 }
 
-fn print_ready(addr: SocketAddr, config: AppConfig) -> anyhow::Result<()> {
+fn print_ready(addr: SocketAddr, config: AppConfig, auth_token: &str) -> anyhow::Result<()> {
     println!(
         "{}",
         serde_json::to_string(&serde_json::json!({
@@ -189,6 +212,7 @@ fn print_ready(addr: SocketAddr, config: AppConfig) -> anyhow::Result<()> {
             "port": addr.port(),
             "version": config.version(),
             "commit": config.commit(),
+            "auth_token": auth_token,
         }))?
     );
     Ok(())

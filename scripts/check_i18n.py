@@ -70,6 +70,10 @@ def compare_website_locales():
 		if locale != "en-US":
 			compare_keys(reference, candidate)
 
+	configured = sorted(read_json(ROOT / "website/project.inlang/settings.json")["locales"])
+	if configured != locales:
+		issues.append("website: Inlang locales differ from the files in i18n/website")
+
 
 def compare_locale_registry():
 	registry = read_json(ROOT / "i18n/locales.json")

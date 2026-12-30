@@ -45,9 +45,27 @@ fn wait_for_stderr_blocking(stderr: &Arc<Mutex<StderrTail>>) -> String {
     stderr_snapshot(stderr)
 }
 
-fn build_client() -> Result<reqwest::Client> {
+/// A fresh random token for one sidecar spawn, as hex. The sidecar requires it on every
+/// request (`VIBE_SERVER_AUTH_TOKEN`), so a process on this machine that is not our child
+/// cannot talk to the engine's HTTP API.
+fn generate_auth_token() -> String {
+    let bytes: [u8; 16] = rand::random();
+    hex::encode(bytes)
+}
+
+fn build_client(auth_token: &str) -> Result<reqwest::Client> {
+    // Every request to the sidecar carries the token; the server refuses the rest. A default
+    // header covers all of them — load_model, model metadata, the transcription stream —
+    // including the cloned clients the transcribe and handoff paths build their requests with.
+    let mut headers = reqwest::header::HeaderMap::new();
+    headers.insert(
+        reqwest::header::AUTHORIZATION,
+        reqwest::header::HeaderValue::from_str(&format!("Bearer {auth_token}"))
+            .context("failed to build the server auth header")?,
+    );
     reqwest::Client::builder()
         .no_proxy()
+        .default_headers(headers)
         .connect_timeout(CONNECT_TIMEOUT)
         .pool_idle_timeout(POOL_IDLE_TIMEOUT)
         .tcp_keepalive(TCP_KEEPALIVE)
@@ -103,10 +121,12 @@ impl ServerProcess {
             format!("{unload_timeout_minutes}m")
         };
         let mut cmd = Command::new(binary_path);
+        let auth_token = generate_auth_token();
         cmd.args(["serve", "--port", "0"])
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .env("VIBE_SERVER_UNLOAD_TIMEOUT", unload_timeout)
+            .env("VIBE_SERVER_AUTH_TOKEN", &auth_token)
             // ggml_print_backtrace forks gdb/lldb on abort, which can hang the
             // dying child and produces nothing useful in a shipped build.
             .env("GGML_NO_BACKTRACE", "1");
@@ -224,7 +244,8 @@ impl ServerProcess {
             cpu_variant,
             child,
             exit_status: None,
-            client: build_client()?,
+            client: build_client(&auth_token)?,
+            auth_token,
             stderr_buf,
             loaded_model: None,
         })
@@ -236,6 +257,13 @@ impl ServerProcess {
 
     pub fn client(&self) -> reqwest::Client {
         self.client.clone()
+    }
+
+    /// The token this sidecar expects on its HTTP API, for a caller that talks to it
+    /// without going through [`ServerProcess::client`] — the window's `/skill` fetch, via
+    /// `cmd::server_cmd::get_server_auth_token`.
+    pub fn auth_token(&self) -> &str {
+        &self.auth_token
     }
 
     /// `try_wait` reports the status exactly once and then forgets it, so the

@@ -34,6 +34,19 @@ pub struct DiskFull {
 #[error("audio conversion cancelled")]
 pub struct Cancelled;
 
+/// How long decoded audio may be, in samples at the 16 kHz working rate: four hours
+/// (4 h × 3600 s × 16000 samples/s = 230_400_000 samples, ~880 MiB held as f32). Every
+/// decoded file passes through `try_read_native_wav` — the native read and the read-back
+/// of the ffmpeg conversion — so one check here bounds what any upload can allocate;
+/// decoded without a cap, a single file could pull tens of GB and abort the process.
+const MAX_DECODED_SAMPLES: u64 = 4 * 60 * 60 * 16_000;
+
+/// The audio decodes past [`MAX_DECODED_SAMPLES`]. Its own error so the refusal is a
+/// clean 4xx (`invalid_audio`) rather than an allocation large enough to abort.
+#[derive(Debug, thiserror::Error)]
+#[error("audio is longer than the maximum accepted length (4 hours at 16 kHz); shorten or split it")]
+pub struct AudioTooLong;
+
 /// Decode the file at `path` to 16 kHz mono f32 samples. A WAV already in that format is
 /// read directly; anything else goes through ffmpeg, which reads `path` itself, so the
 /// original file is never loaded into memory.
@@ -311,6 +324,12 @@ fn try_read_native_wav<R: Read + Seek>(reader: &mut R) -> anyhow::Result<Vec<f32
     {
         anyhow::bail!("not a native 16kHz mono 16-bit PCM WAV");
     }
+    // Refuse from the header before reading a sample: `len()` is the count the sample
+    // iterator will yield, declared in the data chunk header, and the file is mono, so
+    // it is the decoded sample count. Past the cap the audio is never read into memory.
+    if u64::from(wav.len()) > MAX_DECODED_SAMPLES {
+        return Err(AudioTooLong.into());
+    }
 
     let samples = wav
         .samples::<i16>()
@@ -577,6 +596,41 @@ At least one output file must be specified";
     fn native_wav_is_read_without_ffmpeg() {
         let samples = read_file_with_options(fixture("single.wav"), ReadOptions::default()).unwrap();
         assert!(!samples.is_empty());
+    }
+
+    /// A 16 kHz mono 16-bit WAV header claiming `samples` samples, with no sample data
+    /// behind it: hound takes the count from the header, so the cap can be tested
+    /// without decoding hundreds of millions of samples.
+    fn wav_header_claiming(samples: u64) -> Vec<u8> {
+        let data_size = u32::try_from(samples * 2).unwrap();
+        let mut header = Vec::new();
+        header.extend_from_slice(b"RIFF");
+        header.extend_from_slice(&(36 + data_size).to_le_bytes());
+        header.extend_from_slice(b"WAVE");
+        header.extend_from_slice(b"fmt ");
+        header.extend_from_slice(&16u32.to_le_bytes());
+        header.extend_from_slice(&1u16.to_le_bytes()); // PCM
+        header.extend_from_slice(&1u16.to_le_bytes()); // mono
+        header.extend_from_slice(&16_000u32.to_le_bytes());
+        header.extend_from_slice(&32_000u32.to_le_bytes()); // byte rate
+        header.extend_from_slice(&2u16.to_le_bytes()); // block align
+        header.extend_from_slice(&16u16.to_le_bytes()); // bits per sample
+        header.extend_from_slice(b"data");
+        header.extend_from_slice(&data_size.to_le_bytes());
+        header
+    }
+
+    #[test]
+    fn audio_past_the_decoded_length_cap_is_refused_from_the_header() {
+        let mut reader = std::io::Cursor::new(wav_header_claiming(MAX_DECODED_SAMPLES + 1));
+        let error = try_read_native_wav(&mut reader).unwrap_err();
+        assert!(error.is::<AudioTooLong>(), "{error:#}");
+
+        // Exactly at the cap the header passes; the read itself then fails on the
+        // missing sample data, which is a different error than the refusal.
+        let mut reader = std::io::Cursor::new(wav_header_claiming(MAX_DECODED_SAMPLES));
+        let error = try_read_native_wav(&mut reader).unwrap_err();
+        assert!(!error.is::<AudioTooLong>(), "at the cap the header must pass: {error:#}");
     }
 
     /// An ffmpeg that cannot be started (here a directory) is reported as that, with the

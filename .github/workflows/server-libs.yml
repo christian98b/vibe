@@ -24,16 +24,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
-      - name: Install Vulkan deps (Linux x86_64)
-        if: runner.os == 'Linux' && runner.arch == 'X64'
-        run: |
-          # glslc/libshaderc-dev are not in Ubuntu 22.04 standard repos; install via LunarG Vulkan SDK
-          wget -qO- https://packages.lunarg.com/lunarg-signing-key-pub.asc | sudo tee /etc/apt/trusted.gpg.d/lunarg.asc
-          sudo wget -qO /etc/apt/sources.list.d/lunarg-vulkan-jammy.list http://packages.lunarg.com/vulkan/lunarg-vulkan-jammy.list
-          sudo apt-get update -qq && sudo apt-get install -y -qq vulkan-sdk glslang-tools
-      - name: Install Vulkan deps (Linux ARM64)
-        if: runner.os == 'Linux' && runner.arch == 'ARM64'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq libvulkan-dev glslang-tools glslc libshaderc-dev
       - name: Install Vulkan deps (Windows MSVC)
         if: runner.os == 'Windows' && runner.arch == 'X64' && matrix.windows_lib_flavor == 'msvc'
         shell: pwsh
@@ -45,12 +35,6 @@ jobs:
         run: |
           choco install llvm -y
           "C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
-      # Xcode ships llvm-nm but not llvm-objcopy; Intel macOS builds three CPU backends too.
-      - name: Install LLVM tools (macOS Intel)
-        if: runner.os == 'macOS' && runner.arch == 'X64'
-        run: |
-          brew install llvm
-          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
       - name: Configure Vulkan SDK (Windows MSVC)
         if: runner.os == 'Windows' && runner.arch == 'X64' && matrix.windows_lib_flavor == 'msvc'
         shell: pwsh

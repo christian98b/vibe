@@ -464,8 +464,14 @@ export function notifyTranscriptsChanged() {
 export async function deleteTranscript(path: string): Promise<boolean> {
 	try {
 		if (isProjectRecordPath(path)) {
-			await fs.remove(await pathApi.dirname(path), { recursive: true })
-			return true
+			const folder = await pathApi.dirname(path)
+			// A recursive remove may only ever target a project folder: one whose name carries the
+			// -yyyyMMdd-HHmmss stamp every save and rename keeps. Anything else — above all the store
+			// root itself — loses only the single file, never its whole parent directory.
+			if (stampPattern.test(basename(folder))) {
+				await fs.remove(folder, { recursive: true })
+				return true
+			}
 		}
 		await fs.remove(path)
 		return true

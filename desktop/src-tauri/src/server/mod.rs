@@ -54,6 +54,11 @@ pub struct ServerProcess {
     /// Cached because `try_wait` hands the status over exactly once.
     exit_status: Option<std::process::ExitStatus>,
     client: reqwest::Client,
+    /// The per-spawn token the sidecar requires on every request. Every request built from
+    /// `client` carries it as `Authorization: Bearer <token>` (a default header), and the
+    /// sidecar got it as `VIBE_SERVER_AUTH_TOKEN` at spawn. Also handed to the window's own
+    /// fetches (`/skill`) through `cmd::server_cmd::get_server_auth_token`.
+    auth_token: String,
     stderr_buf: Arc<Mutex<StderrTail>>,
     /// The last model this process loaded, kept so a transcription that fails on the
     /// GPU can reload the same model on the CPU.

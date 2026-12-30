@@ -33,9 +33,7 @@ import sys
 
 # Only these get signed by the client. Everything else is skipped, which keeps
 # the YubiKey's touch count and the tunnel's traffic down.
-# TODO: restore the whitelist once the patterns are final.
-# SIGN_PATTERNS = ["vibe.exe", "vibe*setup*.exe", "vibe-server*.exe"]
-SIGN_PATTERNS = ["*"]
+SIGN_PATTERNS = ["vibe.exe", "vibe*setup*.exe", "vibe-server*.exe"]
 
 
 # --- sign: the client ---------------------------------------------------------
@@ -151,6 +149,11 @@ def cmd_serve(args: argparse.Namespace) -> None:
             name = PureWindowsPath(file.filename).name
             if name in ("", ".", ".."):
                 return jsonify({"error": "bad file name"}), 400
+            # Same allowlist as the client: the tunnel secret is shared, so the
+            # server refuses anything outside it instead of signing on request.
+            if not any(fnmatch.fnmatch(name.lower(), p) for p in SIGN_PATTERNS):
+                print(f"[DENIED] {name} from {request.remote_addr} is not in the signing allowlist")
+                return jsonify({"error": "file name not allowed"}), 403
             filepath = Path(tmp) / name
             if request.headers.get("X-File-Encoding") == "gzip":
                 with gzip.open(file.stream) as packed, open(filepath, "wb") as out:

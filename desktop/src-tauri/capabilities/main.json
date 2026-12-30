@@ -49,7 +49,6 @@
 		"core:app:default",
 		"core:app:allow-version",
 		"core:app:allow-name",
-		"updater:default",
 		"fs:default",
 		"fs:allow-exists",
 		"core:path:allow-basename",

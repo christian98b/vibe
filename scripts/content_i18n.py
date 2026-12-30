@@ -41,17 +41,33 @@ def website_locales() -> list[str]:
 	return [item["code"] for item in registry if item["website"] and item["code"] != "en-US"]
 
 
-def version_key(version: str) -> tuple[int, ...]:
-	return tuple(int(part) for part in version.split("."))
+def version_key(version: str) -> tuple[int, ...] | None:
+	"""Sort key for a numeric version stem, or None for non-numeric ones like 3.6.0-beta."""
+	parts = version.split(".")
+	if not all(part.isdigit() for part in parts):
+		return None
+	return tuple(int(part) for part in parts)
+
+
+def stem_sort_key(stem: str) -> tuple:
+	"""Numeric stems ordered by version; non-numeric stems (3.6.0-beta) sort last."""
+	key = version_key(stem)
+	return (key is None, key or (), stem)
 
 
 def english_releases() -> list[Path]:
-	"""Every English entry, newest first."""
-	return sorted(CHANGELOG.glob("*.md"), key=lambda path: version_key(path.stem), reverse=True)
+	"""Every English entry with a numeric version, newest first.
+
+	Beta stems like 3.6.0-beta.md are skipped: a beta is not part of the numbered
+	release sequence the RECENT window and the translation expectation count.
+	"""
+	paths = [path for path in CHANGELOG.glob("*.md") if version_key(path.stem) is not None]
+	return sorted(paths, key=lambda path: version_key(path.stem), reverse=True)
 
 
 def source_hash(path: Path) -> str:
-	return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+	"""Hash of the file's text with newlines normalized, so CRLF and LF checkouts agree."""
+	return hashlib.sha256(path.read_text(encoding="utf-8").encode("utf-8")).hexdigest()[:12]
 
 
 def frontmatter(path: Path) -> dict[str, str]:
@@ -95,7 +111,7 @@ def changelog_audit() -> tuple[list[str], list[str]]:
 		if missing:
 			warnings.append(f"changelog {locale}: {len(expected) - len(missing)} of the {len(expected)} newest releases translated, using fallback")
 		if stale:
-			warnings.append(f"changelog {locale}: {', '.join(sorted(stale, key=version_key))} translated from older English notes")
+			warnings.append(f"changelog {locale}: {', '.join(sorted(stale, key=stem_sort_key))} translated from older English notes")
 	return issues, warnings
 
 
@@ -132,6 +148,22 @@ def audit() -> tuple[list[str], list[str]]:
 	return changelog_issues + docs_issues, changelog_warnings + docs_warnings
 
 
+def load(path: Path) -> tuple[str, str]:
+	"""Read a file as \\n-normalized text plus the line ending it uses ("\\n" or "\\r\\n")."""
+	raw = path.read_bytes().decode("utf-8")
+	ending = "\r\n" if "\r\n" in raw else "\n"
+	return raw.replace("\r\n", "\n"), ending
+
+
+def save(path: Path, text: str, ending: str) -> None:
+	"""Write \\n-normalized text back with the file's own line ending, on any platform.
+
+	Path.write_text would translate \\n to the platform separator, silently flipping
+	a file's line endings on a checkout that uses the other convention.
+	"""
+	path.write_bytes(text.replace("\n", ending).encode("utf-8"))
+
+
 def stamp() -> int:
 	stamped = 0
 	for locale in website_locales():
@@ -139,7 +171,7 @@ def stamp() -> int:
 			english = CHANGELOG / path.name
 			if not english.exists():
 				continue
-			text = path.read_text(encoding="utf-8")
+			text, ending = load(path)
 			match = re.match(r"^---\n(.*?)\n---\n", text, re.DOTALL)
 			if not match:
 				print(f"  skipped {locale}/{path.name}: no frontmatter")
@@ -149,17 +181,17 @@ def stamp() -> int:
 			body = re.sub(r"^source:.*$", line, body, flags=re.MULTILINE) if re.search(r"^source:", body, re.MULTILINE) else f"{body}\n{line}"
 			updated = f"---\n{body}\n---\n" + text[match.end() :]
 			if updated != text:
-				path.write_text(updated)
+				save(path, updated, ending)
 				stamped += 1
 	for locale in website_locales():
 		for path in sorted((DOCS / locale).glob("*.md")) if (DOCS / locale).is_dir() else []:
 			english = DOCS / "en-US" / path.name
 			if not english.exists():
 				continue
-			text = path.read_text(encoding="utf-8")
+			text, ending = load(path)
 			updated = f"<!-- source: {source_hash(english)} -->\n\n{DOC_STAMP.sub('', text).lstrip()}"
 			if updated != text:
-				path.write_text(updated)
+				save(path, updated, ending)
 				stamped += 1
 	return stamped
 

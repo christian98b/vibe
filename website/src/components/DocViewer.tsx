@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { marked } from 'marked'
+import DOMPurify from 'dompurify'
 import CopyButton from '~/components/CopyButton'
 import { m } from '~/paraglide/messages.js'
 
@@ -75,5 +76,5 @@ export default function DocViewer({ content }: DocViewerProps) {
 		}
 	}, [html])
 
-	return <div ref={containerRef} className={prose} dangerouslySetInnerHTML={{ __html: html }} />
+	return <div ref={containerRef} className={prose} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }} />
 }

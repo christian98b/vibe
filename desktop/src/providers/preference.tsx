@@ -44,8 +44,6 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
 
 export interface AdvancedTranscribeOptions {
 	includeSubFolders: boolean
-	skipIfExists: boolean
-	saveNextToAudioFile: boolean
 }
 
 // Define the type of preference
@@ -247,8 +245,6 @@ export function PreferenceProvider({ children }: { children: ReactNode }) {
 	const [ytDlpDeclinedVersion, setYtDlpDeclinedVersion] = usePersisted<string | null>(CONFIG_KEYS.ytDlpDeclinedVersion, null)
 	const [advancedTranscribeOptions, setAdvancedTranscribeOptions] = usePersisted<AdvancedTranscribeOptions>(CONFIG_KEYS.advancedOptions, {
 		includeSubFolders: false,
-		saveNextToAudioFile: true,
-		skipIfExists: true,
 	})
 
 	const [recentLanguages, setRecentLanguages] = usePersisted<{ code: string; ts: number }[]>(CONFIG_KEYS.recentLanguages, [])

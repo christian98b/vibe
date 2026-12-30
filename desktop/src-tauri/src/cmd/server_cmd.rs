@@ -128,10 +128,8 @@ pub fn resolve_server_binary(app_handle: &tauri::AppHandle) -> Result<PathBuf> {
         }
     }
 
-    // Fallback: check PATH
-    if let Ok(path) = which::which(binary_name) {
-        return Ok(path);
-    }
+    // No PATH fallback: a binary found there is not the one the installer verified, and an
+    // antivirus quarantine of the bundled copy must fail with the reinstall message below.
 
     Err(eyre::Report::new(ServerApiError {
         code: SERVER_BINARY_MISSING.to_string(),
@@ -349,6 +347,15 @@ pub async fn get_model_metadata(app_handle: tauri::AppHandle, model_path: String
 pub async fn get_api_base_url(server_state: State<'_, Mutex<ServerState>>) -> CommandResult<Option<String>> {
     let state = server_state.lock().await;
     Ok(state.process.as_ref().map(|process| process.base_url()))
+}
+
+/// The token the running sidecar requires on its HTTP API, for the window's own fetches
+/// (`/skill`). None while no server runs. The token keeps websites and the LAN out of the
+/// engine; the app's own UI is trusted with it.
+#[tauri::command]
+pub async fn get_server_auth_token(server_state: State<'_, Mutex<ServerState>>) -> CommandResult<Option<String>> {
+    let state = server_state.lock().await;
+    Ok(state.process.as_ref().map(|process| process.auth_token().to_string()))
 }
 
 #[tauri::command]

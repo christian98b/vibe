@@ -22,20 +22,21 @@ const MODEL_WAIT: Duration = Duration::from_secs(15);
 /// Set to `1` by a client on the same machine (the desktop app does) to let requests name
 /// the audio by `path` instead of uploading it. Off by default: the field makes the server
 /// open any file its user can read, which a server reachable by others must not offer.
-const ALLOW_LOCAL_PATH_ENV: &str = "VIBE_SERVER_ALLOW_LOCAL_PATH";
+/// The model routes gate their path the same way.
+pub(in crate::server) const ALLOW_LOCAL_PATH_ENV: &str = "VIBE_SERVER_ALLOW_LOCAL_PATH";
 
 #[derive(Clone, Copy)]
-struct Limits {
+pub(in crate::server) struct Limits {
     file: usize,
     field: usize,
-    local_path: bool,
+    pub(in crate::server) local_path: bool,
 }
 
 impl Limits {
     /// `path` is for a client on this machine. A web page whose hostname was rebound to
     /// 127.0.0.1 also reaches the server, but its requests carry that hostname: only a
     /// loopback `Host` (or none, as HTTP/1.0 tools send) may name a local file.
-    fn for_host(mut self, headers: &axum::http::HeaderMap) -> Self {
+    pub(in crate::server) fn for_host(mut self, headers: &axum::http::HeaderMap) -> Self {
         self.local_path &= headers
             .get(axum::http::header::HOST)
             .is_none_or(|host| host.to_str().is_ok_and(is_loopback_host));
@@ -52,7 +53,7 @@ fn is_loopback_host(host: &str) -> bool {
     name.eq_ignore_ascii_case("localhost") || name.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
 
-fn limits() -> Limits {
+pub(in crate::server) fn limits() -> Limits {
     Limits {
         file: MAX_UPLOAD_SIZE,
         field: MAX_FIELD_SIZE,

@@ -57,9 +57,6 @@ export function useWakeLock() {
 		if (wantedRef.current && !lockRef.current) void acquire()
 	}, [acquire])
 
-	/** Test/diagnostic view of the current state. */
-	const isHeld = useCallback(() => lockRef.current !== null, [])
-
 	// A leaked screen lock is its own bug: drop it if we unmount mid-operation.
 	useEffect(() => {
 		return () => {
@@ -76,5 +73,5 @@ export function useWakeLock() {
 		}
 	}, [])
 
-	return { acquire, release, reacquireIfWanted, isHeld }
+	return { acquire, release, reacquireIfWanted }
 }

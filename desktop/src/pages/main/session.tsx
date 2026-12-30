@@ -11,11 +11,12 @@ import { notifyTranscriptsChanged } from '~/lib/transcripts-store'
 import type { NamedPath, ProjectSource } from '~/lib/types'
 import { useConfirmExit } from '~/lib/use-confirm-exit'
 import { isLive } from '~/lib/recording-controller'
+import { useFilesContext } from '~/providers/files-provider'
 import { useRecordingController } from '~/providers/recording'
 import { usePreferenceProvider, type Preference } from '~/providers/preference'
-import { useAudioDownload } from '~/pages/home/hooks/use-audio-download'
-import { useRecording } from '~/pages/home/hooks/use-recording'
 import { useDropTarget } from './hooks/use-drop-target'
+import { useAudioDownload } from './hooks/use-audio-download'
+import { useRecording } from './hooks/use-recording'
 import { useSummaries, type Summaries } from './hooks/use-summaries'
 import { useTranscribeQueue, type TranscribeQueue } from './hooks/use-transcribe-queue'
 
@@ -63,6 +64,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 	const navigate = useNavigate()
 	const preference = usePreferenceProvider()
 	const recordingController = useRecordingController()
+	const { files, setFiles } = useFilesContext()
 	const queue = useTranscribeQueue()
 	const summaries = useSummaries(queue)
 	const [panel, setPanel] = useState<IdlePanel>('none')
@@ -111,6 +113,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 		},
 		[preference.advancedTranscribeOptions.includeSubFolders],
 	)
+
+	// Deep links, "Open with Vibe" and single-instance arrivals collect in the files context;
+	// hand them to the queue like a manual pick, then clear so they are never enqueued twice.
+	useEffect(() => {
+		if (files.length === 0) return
+		setFiles([])
+		void enqueuePaths(files.map((file) => file.path), 'file')
+	}, [files, setFiles, enqueuePaths])
 
 	const dragging = useDropTarget(
 		useCallback(

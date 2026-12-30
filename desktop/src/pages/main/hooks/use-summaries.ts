@@ -45,6 +45,24 @@ function joinParts(parts: string[]) {
 	return parts.map((part, index) => `--- Part ${index + 1} of ${parts.length} ---\n${part}`).join('\n\n')
 }
 
+/**
+ * Cut `value` to at most `maxBytes` of UTF-8, walking whole code points the way `utf8Bytes` counts
+ * them: no character is halved, so multibyte text cannot overflow the budget the way a UTF-16
+ * `slice(0, maxBytes)` does.
+ */
+export function truncateToUtf8Bytes(value: string, maxBytes: number) {
+	let bytes = 0
+	let end = 0
+	for (const character of value) {
+		const code = character.codePointAt(0)!
+		const size = code <= 0x7f ? 1 : code <= 0x7ff ? 2 : code <= 0xffff ? 3 : 4
+		if (bytes + size > maxBytes) break
+		bytes += size
+		end += character.length
+	}
+	return value.slice(0, end)
+}
+
 function useRecord<T>() {
 	const [record, setRecord] = useState<Record<string, T>>({})
 	const set = useCallback((id: string, value: T) => setRecord((previous) => ({ ...previous, [id]: value })), [])
@@ -163,8 +181,9 @@ export function useSummaries(queue: TranscribeQueue): Summaries {
 				// The whole transcript when it fits, otherwise the summary, which the model can still
 				// answer most questions from.
 				const transcript = transcriptOf(job)
-				const fits = utf8Bytes(transcript) < inputBudgetBytes(connection.contextTokens) - 2_000
-				const context = fits ? transcript : (job.summary ?? transcript.slice(0, inputBudgetBytes(connection.contextTokens) - 2_000))
+				const budget = inputBudgetBytes(connection.contextTokens) - 2_000
+				const fits = utf8Bytes(transcript) < budget
+				const context = fits ? transcript : (job.summary ?? truncateToUtf8Bytes(transcript, budget))
 				const history = (job.thread ?? []).map((entry) => `Q: ${entry.question}\nA: ${entry.answer}`).join('\n\n')
 				const prompt = [
 					`Answer the question about this transcript in ${appLanguageName()}, using markdown. Be direct and specific; quote the transcript where it helps. If the transcript does not say, say so.`,

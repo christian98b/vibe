@@ -21,20 +21,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Only the assets the fork's server releases actually carry (verified
+          # against server-v0.6.21); the linux-arm64 and darwin legs 404'd.
           - runner: ubuntu-24.04
             archive: vibe-server-linux-amd64
             binary: vibe-server
             raw: true
-          - runner: ubuntu-24.04-arm
-            archive: vibe-server-linux-arm64
-            binary: vibe-server
-            raw: true
-          - runner: macos-15
-            archive: vibe-server-darwin-arm64-with-ffmpeg.tar.gz
-            binary: vibe-server
-          - runner: macos-15-intel
-            archive: vibe-server-darwin-amd64-with-ffmpeg.tar.gz
-            binary: vibe-server
           - runner: windows-latest
             archive: vibe-server-windows-amd64-with-ffmpeg.zip
             binary: vibe-server.exe

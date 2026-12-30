@@ -6,7 +6,7 @@ use std::{
     path::{Component, Path, PathBuf},
     sync::atomic::{AtomicBool, Ordering},
 };
-use tauri::{AppHandle, Emitter, Listener, Manager};
+use tauri::{AppHandle, Emitter, EventId, Listener, Manager};
 
 use crate::error::LogError;
 
@@ -181,6 +181,23 @@ pub async fn download_ytdlp(app_handle: AppHandle, version: String) -> CommandRe
     }
 }
 
+/// The `ytdlp-cancel` listener of one download, removed when the command returns.
+/// `once` unlistens itself only when the event fires; a download that never saw a cancel
+/// used to leave the listener registered forever, one more per download. Same leak class
+/// as the `abort_transcribe` listener in transcribe.rs.
+struct CancelListener {
+    app_handle: AppHandle,
+    id: Option<EventId>,
+}
+
+impl Drop for CancelListener {
+    fn drop(&mut self) {
+        if let Some(id) = self.id.take() {
+            self.app_handle.unlisten(id);
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn download_audio(app_handle: AppHandle, url: String, out_path: String) -> CommandResult<()> {
     tracing::debug!("download audio {}", url);
@@ -231,9 +248,14 @@ pub async fn download_audio(app_handle: AppHandle, url: String, out_path: String
 
     let cancel_flag = std::sync::Arc::new(AtomicBool::new(false));
     let cancel_flag_c = cancel_flag.clone();
-    app_handle.once("ytdlp-cancel", move |_| {
+    let cancel_event = app_handle.once("ytdlp-cancel", move |_| {
         cancel_flag_c.store(true, Ordering::Relaxed);
     });
+    // Held until the command returns, so every exit path unlistens.
+    let _cancel_listener = CancelListener {
+        app_handle: app_handle.clone(),
+        id: Some(cancel_event),
+    };
 
     let mut child = cmd.spawn()?;
 

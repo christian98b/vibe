@@ -32,6 +32,9 @@ jobs:
           name: Server ${{ env.VERSION }}
           # Never the repository's Latest: that badge, the website, and the updater belong to the app.
           prerelease: true
+          # Draft until every leg has uploaded; publish-release makes it public,
+          # so a half-uploaded release is never visible.
+          draft: true
           generate_release_notes: true
 
   build-and-upload:
@@ -87,3 +90,45 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$env:VERSION" "${{ matrix.binary }}" --clobber
+
+  mirror-linux-amd64:
+    name: Mirror linux-amd64 from the previous server release
+    needs: create-release
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Copy vibe-server-linux-amd64 into the new draft
+        shell: bash
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The fork builds Windows only, but the Ubuntu app-verification job still
+          # needs the Linux x64 binary, so each server release inherits it from the
+          # previous server release (docs/FORK.md).
+          previous=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName --jq '.[].tagName' \
+            | grep -E '^server-v[0-9]+\.[0-9]+\.[0-9]+$' \
+            | grep -vx "$VERSION" \
+            | head -1)
+          if [ -z "$previous" ]; then
+            echo "::error::No earlier server-v* release found to mirror vibe-server-linux-amd64 from"
+            exit 1
+          fi
+          echo "Mirroring vibe-server-linux-amd64 from $previous into $VERSION"
+          gh release download "$previous" --repo "$GITHUB_REPOSITORY" --pattern vibe-server-linux-amd64 --dir "$RUNNER_TEMP/mirror"
+          gh release upload "$VERSION" "$RUNNER_TEMP/mirror/vibe-server-linux-amd64" --repo "$GITHUB_REPOSITORY" --clobber
+
+  publish-release:
+    name: Publish release
+    needs: [build-and-upload, mirror-linux-amd64]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Publish the draft
+        shell: bash
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release edit "$VERSION" --draft=false
+          gh release view "$VERSION" --json url --jq '.url'

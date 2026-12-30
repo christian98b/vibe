@@ -129,6 +129,75 @@ fn decode_windows_executable_key(key: &str) -> String {
     key.replace('#', "\\")
 }
 
+/// Run a command to completion, killing it once `timeout` passes: spawn, poll `try_wait`
+/// with short sleeps, kill and reap on timeout. Returns stdout on a successful exit,
+/// `None` on a spawn failure, a non-zero exit, or a kill. Stdout is drained on its own
+/// thread so a child that fills the pipe cannot deadlock against us. On Linux this is
+/// what keeps a wedged PulseAudio/PipeWire from hanging a `pactl` poll forever.
+#[cfg(any(target_os = "linux", test))]
+fn run_with_timeout(command: &mut std::process::Command, timeout: std::time::Duration) -> Option<String> {
+    use std::io::Read;
+    use std::process::Stdio;
+    use std::time::Instant;
+
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut pipe = child.stdout.take();
+    let reader = std::thread::spawn(move || {
+        let mut stdout = Vec::new();
+        if let Some(pipe) = pipe.as_mut() {
+            let _ = pipe.read_to_end(&mut stdout);
+        }
+        stdout
+    });
+    let deadline = Instant::now() + timeout;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) => {}
+            Err(_) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                let _ = reader.join();
+                return None;
+            }
+        }
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            let _ = reader.join();
+            return None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    };
+    let stdout = reader.join().unwrap_or_default();
+    status.success().then(|| String::from_utf8_lossy(&stdout).into_owned())
+}
+
+/// The previous poll's raw output and what it parsed to. An identical output means
+/// nothing changed since the last poll, so the parse is skipped and the cached usage
+/// returned instead of re-parsing the same listing on every poll.
+#[cfg(any(target_os = "linux", test))]
+struct LastPoll(Option<(String, MicUsage)>);
+
+#[cfg(any(target_os = "linux", test))]
+impl LastPoll {
+    fn parse(&mut self, raw: &str, parse: impl Fn(&str) -> Option<MicUsage>) -> Option<MicUsage> {
+        if let Some((previous, usage)) = &self.0 {
+            if previous == raw {
+                return Some(usage.clone());
+            }
+        }
+        let usage = parse(raw)?;
+        self.0 = Some((raw.to_string(), usage.clone()));
+        Some(usage)
+    }
+}
+
 #[cfg(target_os = "windows")]
 mod platform {
     use crate::{MicUsage, ProcessInfo};
@@ -250,25 +319,34 @@ mod platform {
 mod platform {
     use crate::MicUsage;
     use std::process::Command;
+    use std::sync::Mutex;
+    use std::time::Duration;
+
+    /// pactl answers in milliseconds on a healthy PulseAudio/PipeWire; a wedged one
+    /// never answers, and one unbounded poll hung the watcher thread — and with it app
+    /// shutdown. Kill rather than wait forever.
+    const PACTL_TIMEOUT: Duration = Duration::from_secs(5);
+
+    /// The last poll's output and parse, shared by both listing formats.
+    static LAST: Mutex<super::LastPoll> = Mutex::new(super::LastPoll(None));
 
     fn output(args: &[&str]) -> Option<String> {
-        let output = Command::new("pactl").args(args).output().ok()?;
-        output
-            .status
-            .success()
-            .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+        super::run_with_timeout(Command::new("pactl").args(args), PACTL_TIMEOUT)
     }
 
     pub(super) fn current_usage() -> MicUsage {
+        // JSON first; the text listing is the fallback for a pactl without `-f json`.
+        // A poll whose output is identical to the last one skips the parse: nothing
+        // changed since the last poll.
         if let Some(usage) = output(&["-f", "json", "list", "source-outputs"])
             .as_deref()
-            .and_then(super::parse_pactl_json)
+            .and_then(|raw| LAST.lock().ok()?.parse(raw, super::parse_pactl_json))
         {
             return usage;
         }
         output(&["list", "source-outputs"])
             .as_deref()
-            .and_then(super::parse_pactl_text)
+            .and_then(|raw| LAST.lock().ok()?.parse(raw, super::parse_pactl_text))
             .unwrap_or_default()
     }
 }
@@ -374,5 +452,82 @@ Source Output #18
             decode_windows_executable_key(r"C:#Program Files#Zoom#bin#Zoom.exe"),
             r"C:\Program Files\Zoom\bin\Zoom.exe"
         );
+    }
+
+    /// A child that never exits on its own must be killed at the timeout, not waited out.
+    #[test]
+    fn a_wedged_child_is_killed_at_the_timeout() {
+        let mut command = slow_command();
+        let started = std::time::Instant::now();
+        let result = run_with_timeout(&mut command, std::time::Duration::from_millis(300));
+        assert!(result.is_none(), "a killed child returns no output");
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(10),
+            "took {:?}",
+            started.elapsed()
+        );
+    }
+
+    #[test]
+    fn a_fast_child_returns_its_stdout() {
+        let mut command = echo_command();
+        let output = run_with_timeout(&mut command, std::time::Duration::from_secs(10));
+        assert_eq!(output.unwrap().trim(), "hello");
+    }
+
+    #[cfg(unix)]
+    fn slow_command() -> std::process::Command {
+        let mut command = std::process::Command::new("sh");
+        command.args(["-c", "exec sleep 30"]);
+        command
+    }
+
+    #[cfg(windows)]
+    fn slow_command() -> std::process::Command {
+        // Thirty pings, a second apart; the timeout kills it long before it finishes.
+        let mut command = std::process::Command::new("ping");
+        command.args(["-n", "30", "127.0.0.1"]);
+        command
+    }
+
+    #[cfg(unix)]
+    fn echo_command() -> std::process::Command {
+        let mut command = std::process::Command::new("sh");
+        command.args(["-c", "printf 'hello\\n'"]);
+        command
+    }
+
+    #[cfg(windows)]
+    fn echo_command() -> std::process::Command {
+        let mut command = std::process::Command::new("cmd");
+        command.args(["/c", "echo hello"]);
+        command
+    }
+
+    #[test]
+    fn an_identical_poll_output_skips_the_parse() {
+        let mut last = LastPoll(None);
+        let parses = std::cell::Cell::new(0);
+        let parse = |raw: &str| {
+            parses.set(parses.get() + 1);
+            parse_pactl_json(raw)
+        };
+        let input = r#"[{"corked": false, "properties": {"application.name": "Zoom"}}]"#;
+        let first = last.parse(input, &parse).unwrap();
+        assert!(first.active);
+        assert_eq!(parses.get(), 1);
+
+        // The same output again: nothing changed, so the cached usage comes back
+        // without parsing.
+        let second = last.parse(input, &parse).unwrap();
+        assert_eq!(second.active, first.active);
+        assert_eq!(second.processes, first.processes);
+        assert_eq!(parses.get(), 1, "an identical output was parsed again");
+
+        // Changed output is parsed afresh.
+        let changed = r#"[{"corked": true, "properties": {"application.name": "Zoom"}}]"#;
+        let third = last.parse(changed, &parse).unwrap();
+        assert!(!third.active);
+        assert_eq!(parses.get(), 2);
     }
 }
