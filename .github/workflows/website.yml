@@ -84,7 +84,10 @@ jobs:
 
     build:
         needs: pwa
-        runs-on: macos-latest
+        # Ubuntu, like deploy below: macos-latest queue cancellations repeatedly
+        # killed this job before it acquired a runner. The build is a static site
+        # build (pnpm + website_links.py + docs copy) and needs nothing from macOS.
+        runs-on: ubuntu-latest
         steps:
             - name: Checkout
               uses: actions/checkout@v5
