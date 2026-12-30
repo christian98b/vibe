@@ -35,7 +35,7 @@ mkdir -p plans/fork-migration/server-v0.6.19
 gh release download server-v0.6.19 \
   --repo thewh1teagle/vibe \
   --pattern 'vibe-server-windows-amd64*' \
-  --outdir plans/fork-migration/server-v0.6.19
+  --dir plans/fork-migration/server-v0.6.19
 
 gh release create server-v0.6.19 \
   --repo christian98b/vibe \
