@@ -127,7 +127,7 @@ jobs:
               run: chore linux-deps
 
             - name: Fetch the sidecars
-              run: chore setup
+              run: chore setup x86_64-unknown-linux-gnu
 
             - name: Test the version updater
               run: uv run scripts/app_version_test.py

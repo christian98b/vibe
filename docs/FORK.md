@@ -26,15 +26,16 @@ deployment.
 
 ## 2. Bootstrap the pinned Windows server assets
 
-The app now downloads sidecars from the fork. Mirror the existing pinned Windows
-assets once; subsequent server releases can be built by the fork. Run from the
-repository root in Git Bash:
+The app now downloads sidecars from the fork. Mirror the pinned Windows installer
+assets and the Linux x64 binary used by the verification job once; subsequent
+server releases can be built by the fork. Run from the repository root in Git Bash:
 
 ```bash
 mkdir -p plans/fork-migration/server-v0.6.19
 gh release download server-v0.6.19 \
   --repo thewh1teagle/vibe \
   --pattern 'vibe-server-windows-amd64*' \
+  --pattern 'vibe-server-linux-amd64' \
   --dir plans/fork-migration/server-v0.6.19
 
 gh release create server-v0.6.19 \
