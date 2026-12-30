@@ -23,3 +23,7 @@ export const release = isVersionOverride
 			})),
 		}
 	: latestRelease
+
+export function findWindowsArm64Asset(assets: typeof latestRelease.assets) {
+	return assets.find((asset) => asset.platform?.toLowerCase() === 'windows' && asset.arch === 'windows-aarch64')
+}

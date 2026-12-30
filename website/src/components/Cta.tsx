@@ -8,7 +8,7 @@ import Github from '~/icons/Github'
 import Linux from '~/icons/Linux'
 import Mac from '~/icons/Mac'
 import Windows from '~/icons/Windows'
-import { isVersionOverride, release as latestRelease } from '~/lib/release'
+import { findWindowsArm64Asset, isVersionOverride, release as latestRelease } from '~/lib/release'
 import { onDownloadRequest } from '~/lib/download-intent'
 import linuxInstallOptions from '~/lib/linux_install_options.json'
 import CopyButton from './CopyButton'
@@ -23,20 +23,9 @@ type Platform = 'macos' | 'windows' | 'linux'
 const windowsAsset =
 	latestRelease.assets.find((asset) => asset.platform?.toLowerCase() === 'windows' && asset.arch === 'windows-x86_64') ??
 	latestRelease.assets.find((asset) => asset.platform?.toLowerCase() === 'windows')
-// latest_release.json only gains the windows-aarch64 asset once the first ARM64 release
-// publishes (scripts/website_links.py maps it). Until then the URL is derived from the x64
-// asset: tauri-bundler names NSIS installers vibe_<version>_<arch>-setup.exe (verified by
-// local ARM64 builds), so the option resolves to the right URL the day the asset exists.
-const windowsArm64Asset =
-	latestRelease.assets.find((asset) => asset.platform?.toLowerCase() === 'windows' && asset.arch === 'windows-aarch64') ??
-	(windowsAsset?.name.includes('_x64-setup.exe')
-		? {
-				...windowsAsset,
-				name: windowsAsset.name.replace('_x64-setup.exe', '_arm64-setup.exe'),
-				url: windowsAsset.url.replace('_x64-setup.exe', '_arm64-setup.exe'),
-				arch: 'windows-aarch64',
-			}
-		: undefined)
+// Only offer ARM64 when the release actually contains its installer. Deriving a URL from
+// the x64 asset would link to a file that does not exist.
+const windowsArm64Asset = findWindowsArm64Asset(latestRelease.assets)
 const macIntelAsset = latestRelease.assets.find((asset) => asset.platform?.toLowerCase() === 'macos' && asset.arch === 'darwin-x86_64')
 const macSiliconAsset = latestRelease.assets.find((asset) => asset.platform?.toLowerCase() === 'macos' && asset.arch === 'darwin-aarch64')
 
