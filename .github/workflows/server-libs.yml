@@ -18,6 +18,8 @@ jobs:
         include:
           - runner: windows-latest
             windows_lib_flavor: msvc
+          - runner: windows-11-arm
+            windows_lib_flavor: msvc
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -33,7 +35,7 @@ jobs:
         if: runner.os == 'Linux' && runner.arch == 'ARM64'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libvulkan-dev glslang-tools glslc libshaderc-dev
       - name: Install Vulkan deps (Windows MSVC)
-        if: runner.os == 'Windows' && matrix.windows_lib_flavor == 'msvc'
+        if: runner.os == 'Windows' && runner.arch == 'X64' && matrix.windows_lib_flavor == 'msvc'
         shell: pwsh
         run: choco install vulkan-sdk -y
       # llvm-nm and llvm-objcopy, for the three CPU backend builds (stage-cpu-variant).
@@ -50,7 +52,7 @@ jobs:
           brew install llvm
           echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
       - name: Configure Vulkan SDK (Windows MSVC)
-        if: runner.os == 'Windows' && matrix.windows_lib_flavor == 'msvc'
+        if: runner.os == 'Windows' && runner.arch == 'X64' && matrix.windows_lib_flavor == 'msvc'
         shell: pwsh
         run: |
           $sdk = Get-ChildItem "C:\VulkanSDK" -Directory | Sort-Object Name -Descending | Select-Object -First 1

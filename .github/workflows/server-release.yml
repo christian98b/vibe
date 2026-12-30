@@ -45,6 +45,11 @@ jobs:
             package_os: windows
             package_arch: amd64
             archive: vibe-server-windows-amd64-with-ffmpeg.zip
+          - runner: windows-11-arm
+            binary: vibe-server-windows-arm64.exe
+            package_os: windows
+            package_arch: arm64
+            archive: vibe-server-windows-arm64-with-ffmpeg.zip
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4

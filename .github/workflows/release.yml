@@ -213,6 +213,9 @@ jobs:
                     - platform: "windows-latest"
                       args: "--target x86_64-pc-windows-msvc"
                       target_triple: "x86_64-pc-windows-msvc"
+                    - platform: "windows-11-arm"
+                      args: "--target aarch64-pc-windows-msvc"
+                      target_triple: "aarch64-pc-windows-msvc"
 
         runs-on: ${{ matrix.platform }}
         steps:
@@ -265,7 +268,7 @@ jobs:
                   APTABASE_APP_KEY: ${{ secrets.APTABASE_APP_KEY }}
                   APTABASE_BASE_URL: ${{ secrets.APTABASE_BASE_URL }}
                   # Windows signing (remote YubiKey sign server)
-                  SIGN_ENABLED: ${{ matrix.platform == 'windows-latest' && env.SIGN_WINDOWS == 'true' && 'true' || 'false' }}
+                  SIGN_ENABLED: ${{ runner.os == 'Windows' && env.SIGN_WINDOWS == 'true' && 'true' || 'false' }}
                   SIGN_TUNNEL_URL: ${{ secrets.SIGN_TUNNEL_URL }}
                   SIGN_TUNNEL_SECRET: ${{ secrets.SIGN_TUNNEL_SECRET }}
               with:
@@ -273,7 +276,7 @@ jobs:
                   tagName: ${{ needs.verify.outputs.tag }}
                   releaseDraft: true
                   releaseCommitish: ${{ needs.verify.outputs.sha }}
-                  args: ${{ matrix.args }} ${{ matrix.platform == 'windows-latest' && env.SIGN_WINDOWS == 'true' && '--config src-tauri/tauri.windows.signing.conf.json' || '' }}
+                  args: ${{ matrix.args }} ${{ runner.os == 'Windows' && env.SIGN_WINDOWS == 'true' && '--config src-tauri/tauri.windows.signing.conf.json' || '' }}
                   projectPath: "./desktop"
                   tauriScript: pnpm exec tauri
 
