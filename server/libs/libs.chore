@@ -174,7 +174,11 @@ task build-libs {
 		}
 	}
 	if $OS == windows && $ARCH == arm64 && $flavor == msvc {
-		"$cmake_exe" -S $src -B $build $flags -G Ninja -DCMAKE_C_COMPILER="$clang_cl" -DCMAKE_CXX_COMPILER="$clang_cl" -DCMAKE_RC_COMPILER="$llvm_rc"
+		# The runner's LLVM may be x64-emulated even on windows-11-arm, in which case
+		# clang-cl defaults to AMD64. Native CMake alone only selects ARM sources; pin
+		# the compiler target too, or the archive contains x64 objects despite its name.
+		compiler_target=--target=aarch64-pc-windows-msvc
+		"$cmake_exe" -S $src -B $build $flags -G Ninja -DCMAKE_C_COMPILER="$clang_cl" -DCMAKE_CXX_COMPILER="$clang_cl" -DCMAKE_C_COMPILER_ARG1="$compiler_target" -DCMAKE_CXX_COMPILER_ARG1="$compiler_target" -DCMAKE_RC_COMPILER="$llvm_rc"
 	} else if $OS == windows && $flavor == gnu {
 		"$cmake_exe" -S $src -B $build $flags -G "MinGW Makefiles"
 	} else {
@@ -213,6 +217,14 @@ task build-libs {
 		stage-lib $build $pkg ggml.lib ggml.lib
 		stage-lib $build $pkg ggml-base.lib ggml-base.lib
 		stage-lib $build $pkg ggml-cpu.lib ggml-cpu.lib
+		# A wrong-target build still links static libraries successfully. Reject it here,
+		# before upload, instead of leaving the failure to the downstream server link.
+		readobj=llvm-readobj
+		if ! which llvm-readobj { readobj="C:/Program Files/LLVM/bin/llvm-readobj.exe" }
+		for lib in ggml.lib ggml-base.lib ggml-cpu.lib {
+			headers=$("$readobj" --file-headers "$pkg/lib/$lib")
+			if !($headers contains "IMAGE_FILE_MACHINE_ARM64") { fail "$lib is not ARM64; check the clang-cl target" }
+		}
 	} else if $OS == windows && $flavor == msvc {
 		stage-lib $build $pkg ggml.lib ggml.lib
 		stage-lib $build $pkg ggml-base.lib ggml-base.lib
