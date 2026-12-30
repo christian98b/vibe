@@ -22,12 +22,6 @@ permissions:
     pages: write
     id-token: write
 
-# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
-# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
-concurrency:
-    group: "pages"
-    cancel-in-progress: false
-
 jobs:
     # Built on Linux on purpose: the iroh client pulls in `ring`, which compiles C
     # for wasm32, and the macOS runners' Apple clang has no wasm target.
@@ -134,6 +128,10 @@ jobs:
 
     deploy:
         needs: build
+        # Serialize only deployments; builds must not wait for a previous Pages deployment.
+        concurrency:
+            group: "pages"
+            cancel-in-progress: false
         runs-on: macos-latest
 
         environment:
