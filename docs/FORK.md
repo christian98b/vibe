@@ -10,7 +10,7 @@ and `https://christian98b.github.io/vibe/` returned 404. Complete the steps belo
 before building or installing from the fork. The commands are a runbook; running
 them creates releases or deploys the site and must be done deliberately.
 
-## 1. Configure Actions and Pages
+## 1. Configure Actions
 
 Add the updater private key and password as `TAURI_PRIVATE_KEY` and
 `TAURI_KEY_PASSWORD`. The public key is already in `tauri.conf.json`.
@@ -20,9 +20,8 @@ if the Windows signing tunnel secrets `SIGN_TUNNEL_URL` and `SIGN_TUNNEL_SECRET`
 are also configured. Without it, updater artifacts are still signed, but Windows
 may show a SmartScreen warning on the initial installer.
 
-In the fork's GitHub settings, open **Pages** and set **Build and deployment →
-Source** to **GitHub Actions**. The existing `website.yml` workflow performs the
-deployment.
+Keep Pages disabled until step 5 so an infrastructure push cannot deploy an
+incomplete site. The existing `website.yml` workflow performs the eventual deployment.
 
 ## 2. Bootstrap the pinned Windows server assets
 
@@ -102,7 +101,8 @@ gh release edit v3.5.0 --repo christian98b/vibe --prerelease=false --latest
 
 ## 5. Generate channel metadata and deploy Pages
 
-After the app release and its `latest.json` exist:
+After the app release and its `latest.json` exist, open the fork's GitHub settings,
+select **Pages → Build and deployment → Source → GitHub Actions**, and then run:
 
 ```bash
 uv run scripts/channel.py 3.5.0 --channel stable
@@ -130,3 +130,16 @@ Confirm that the channel version is `3.5.0`, its download URLs point to
 `christian98b/vibe`, and its signatures verify with the public key in
 `tauri.conf.json`. Keep existing installations on manual installation until they
 contain that key.
+
+## Push-event troubleshooting
+
+If a tag or branch push does not start Actions, retry it with the GitHub CLI
+identity instead of the stored Git credential:
+
+```bash
+git -c credential.helper='!f() { echo username=christian98b; echo password=$(gh auth token); }; f' push origin <ref>
+```
+
+The stored credential in the migration environment suppressed push events; the
+explicit CLI identity triggered them. This prints no token in the command or its
+output. Never paste a token into documentation or chat.
