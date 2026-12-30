@@ -12,11 +12,11 @@
     "declined": "owner decided not to fix; decision and rationale recorded in notes"
   },
   "summary": {
-    "total": 39,
+    "total": 40,
     "must": 10,
     "should": 8,
     "nice": 2,
-    "left_out": 19
+    "left_out": 20
   },
   "fixes": [
     {
@@ -562,9 +562,22 @@
       "status": "done",
       "wave": 2,
       "notes": "WAVE 2 COMPLETE (folded into fix 13): fmt job needed no change; clippy job moved to windows-latest. See fix 13 notes. | Earlier: Pre-existing breakage noticed by fix-build: no darwin sidecar asset exists; before fix 7 it 404'd, now fails fast with the no-sha256 message. Fork has zero pull_request runs on record."
+    },
+    {
+      "id": 40,
+      "severity": "left-out",
+      "area": "ci",
+      "title": "server-release publish job failed: gh needs GH_REPO without a checkout",
+      "files": [
+        ".github/workflows/server-release.yml"
+      ],
+      "fix": "Set workflow-level GH_REPO env (commit 534b2ad1); published server-v0.7.0 manually with the intended gh release edit --draft=false after all build legs passed.",
+      "status": "done",
+      "wave": null,
+      "notes": "Discovered during the server-v0.7.0 release: the publish job has no checkout and its gh commands lacked --repo, failing with not a git repository. Both build legs and all uploads had succeeded; the shipped binary was verified to contain the new auth code (VIBE_SERVER_AUTH_TOKEN present)."
     }
   ],
-  "last_updated": "2026-12-30 (final: all 39 resolved - 37 done, 2 declined by owner decision; committed and pushed to origin main)",
+  "last_updated": "2026-12-30 (server-v0.7.0 published; app release 3.5.2 tagging next)",
   "wave2_open": [],
   "wave3_open": [],
   "resolution": "36 implemented + fix 27 documented = 37 done; fixes 2/2b and 38 declined by owner decision 2026-12-30."
