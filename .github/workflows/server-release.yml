@@ -88,8 +88,10 @@ jobs:
           $llvmBin = $libclang.DirectoryName
           $readobj = Join-Path $llvmBin "llvm-readobj.exe"
           $headers = & $readobj --file-headers $libclang.FullName
-          if ($LASTEXITCODE -ne 0 -or $headers -notmatch 'Machine:\s*IMAGE_FILE_MACHINE_ARM64') {
-            throw "libclang.dll is not native ARM64: $headers"
+          $readObjExit = $LASTEXITCODE
+          $headerText = $headers | Out-String
+          if ($readObjExit -ne 0 -or $headerText -notmatch 'Machine:\s*IMAGE_FILE_MACHINE_ARM64') {
+            throw "libclang.dll is not native ARM64: $headerText"
           }
           "$llvmBin" | Out-File -FilePath $env:GITHUB_PATH -Append
           "LIBCLANG_PATH=$llvmBin" | Out-File -FilePath $env:GITHUB_ENV -Append
@@ -118,8 +120,10 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $objdump = Join-Path $env:LLVM_BIN "llvm-objdump.exe"
           $headers = & $objdump -p "${{ matrix.binary }}"
-          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($headers)) { throw "llvm-objdump failed or produced no output" }
-          if ($headers -match 'DLL Name:\s+OpenCL\.dll') {
+          $objdumpExit = $LASTEXITCODE
+          $headerText = $headers | Out-String
+          if ($objdumpExit -ne 0 -or [string]::IsNullOrWhiteSpace($headerText)) { throw "llvm-objdump failed or produced no output" }
+          if ($headerText -match 'DLL Name:\s+OpenCL\.dll') {
             throw "vibe-server must load OpenCL.dll at runtime, not through a regular or delay import"
           }
       - name: Package release bundle with ffmpeg
