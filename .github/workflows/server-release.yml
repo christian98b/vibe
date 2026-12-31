@@ -59,13 +59,20 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
-      - name: Install LLVM tools (Windows ARM64)
+      - name: Install native ARM64 LLVM and libclang
         if: runner.arch == 'ARM64'
         shell: pwsh
         run: |
-          choco install llvm -y
-          if ($LASTEXITCODE -ne 0) { throw "LLVM installation failed" }
+          # Chocolatey installs an x64 libclang here, which the ARM64 bindgen process cannot load.
+          winget install --exact --id LLVM.LLVM --accept-package-agreements --accept-source-agreements --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw "native ARM64 LLVM installation failed" }
+          $libclang = "C:\Program Files\LLVM\bin\libclang.dll"
+          $headers = & "C:\Program Files\LLVM\bin\llvm-readobj.exe" --file-headers $libclang
+          if ($LASTEXITCODE -ne 0 -or $headers -notmatch 'Machine:\s*IMAGE_FILE_MACHINE_ARM64') {
+            throw "libclang.dll is not native ARM64: $headers"
+          }
           "C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          "LIBCLANG_PATH=C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_ENV -Append
       # No Vulkan SDK: the loader is opened at runtime (libs/patches/0003), so the binary links nothing from it.
       - name: Setup chore
         uses: getchore/setup-chore@v1
