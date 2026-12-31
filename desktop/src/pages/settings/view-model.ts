@@ -117,6 +117,7 @@ export function viewModel() {
 	/** False until the list is known: an empty list that is merely not loaded yet must hide nothing. */
 	const [gpuDevicesLoaded, setGpuDevicesLoaded] = useState(false)
 	const isMacOS = platform() === 'macos'
+	const isWindowsArm64 = platform() === 'windows' && arch() === 'aarch64'
 	const navigate = useNavigate()
 	const progressToast = useToastProvider()
 	const modelGates = useModelGates()
@@ -256,6 +257,7 @@ export function viewModel() {
 		preference.setModelMetadata(metadata)
 		applyModelLanguage(metadata)
 		preference.setModelPath(modelPath)
+		await loadGpuDevices()
 	}
 
 	async function changeProjectsPath() {
@@ -281,6 +283,7 @@ export function viewModel() {
 	async function onWindowFocus() {
 		listenersRef.current.push(await listen('tauri://focus', loadModels))
 		listenersRef.current.push(await listen('tauri://focus', refreshApiServerStatus))
+		listenersRef.current.push(await listen('tauri://focus', loadGpuDevices))
 	}
 
 	async function loadGpuDevices() {
@@ -434,6 +437,7 @@ export function viewModel() {
 		gpuDevices,
 		gpuDevicesLoaded,
 		isMacOS,
+		isWindowsArm64,
 		aiTest,
 		aiErrorCopied,
 		testAi,

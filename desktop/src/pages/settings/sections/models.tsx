@@ -71,6 +71,7 @@ export function ModelsSection({ vm, onOpenCatalog, focusDownload, onDownloadFocu
 	// shows what will happen, and turning it off is the way back.
 	const rememberedOnCpu = useRunsOnCpuHere(vm.preference.modelPath)
 	const onCpu = vm.preference.noGpu || rememberedOnCpu
+	const hardwareEngineAllowed = !vm.isWindowsArm64 || vm.preference.modelMetadata?.capabilities.engine === 'cohere'
 	const downloadUrlInput = useRef<HTMLInputElement>(null)
 	const displayName = (model: NamedPath) =>
 		vm.preference.modelDisplayNames[model.path] ?? catalogNameForFile(bundledCatalog.models, model.name) ?? getFriendlyModelName(model.name)
@@ -164,8 +165,9 @@ export function ModelsSection({ vm, onOpenCatalog, focusDownload, onDownloadFocu
 				<CatalogRow onOpen={onOpenCatalog} />
 			</SettingsGroup>
 
+			{/* Server forces non-Cohere engines to CPU on Windows ARM64. */}
 			{/* An Intel Mac has no GPU backend (the engine lists no device): there is nothing to switch off. */}
-			{!(vm.isMacOS && vm.gpuDevicesLoaded && vm.gpuDevices.length === 0) && (
+			{hardwareEngineAllowed && !(vm.isMacOS && vm.gpuDevicesLoaded && vm.gpuDevices.length === 0) && (
 				<SettingsGroup title={m.settingsHardware()}>
 					<SettingsRow label={m.transcribeOnCpu()} description={m.transcribeOnCpuInfo()}>
 						<Switch

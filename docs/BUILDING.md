@@ -73,8 +73,15 @@ Snapdragon device, full port contract and research notes in
   winarm64 GPL at the immutable `autobuild-2026-12-24-14-01` tag, sha256-pinned
   (GyanD, the amd64 source, publishes no arm64 build; GPL matches the amd64
   essentials build's license).
+- **Adreno OpenCL**: `chore build-libs` downloads the pinned Khronos headers and
+  uses Python for embedded kernels; cargo linking needs no OpenCL SDK or import
+  library. Patches 0007/0008 provide runtime loading and the X1E Q8 workaround.
+  A Qualcomm driver/ICD is needed only for GPU inference; without it, the server
+  starts and Cohere runs on the CPU. Other engines and diarization stay on the CPU.
+  See `plans/snapdragon-cohere-gpu/plan.json` for the limited hybrid design,
+  validation evidence and separate release gate.
 - **Known ggml gaps on WoA** (MSVC refusal, OpenMP off, advapi32, llvm-rc,
-  Vulkan CPU baseline): documented with the recipe in
+  OpenCL runtime loading): documented with the recipe in
   `server/docs/BUILDING.md` ("Windows on ARM64").
 - **Installing ARM64 over an existing x64 install** (verified on a WoA device):
   NSIS performs an in-place upgrade — same install dir, every payload file

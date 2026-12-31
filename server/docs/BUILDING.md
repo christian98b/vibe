@@ -55,16 +55,19 @@ contract live in `plans/windows-arm-support/app_spec.txt`.
   `CXX_aarch64_pc_windows_msvc=clang-cl`. No Vulkan SDK is needed (see below).
 - **`chore build-libs`** runs on WoA and produces
   `ggml-libs-windows-aarch64-msvc.tar.gz`. It configures ggml with clang-cl +
-  Ninja (`GGML_NATIVE=OFF`, `GGML_VULKAN=OFF`, `GGML_OPENMP=OFF`) through
-  Kitware's native ARM64 cmake, which the task downloads itself (pinned by
-  sha256, cached under `target/`) — the pip/uv cmake is x64-emulated on WoA and
-  reports `CMAKE_SYSTEM_PROCESSOR=AMD64`, which makes ggml compile x86 sources
-  into the ARM64 build. The recipe also passes `--target=aarch64-pc-windows-msvc`
-  to clang-cl explicitly, because the CI runner's LLVM may be x64-emulated, and
-  checks every packaged library's COFF machine with `llvm-readobj` before upload.
-  The archive carries one generic `ggml-cpu.lib`: NEON is the AArch64 baseline, so
-  there are no AVX-style variants like x86_64's
-  hsw/x64/sse, and no `ggml-vulkan.lib` (CPU baseline, see below).
+  Ninja (`GGML_NATIVE=OFF`, `GGML_VULKAN=OFF`, `GGML_HEXAGON=OFF`,
+  `GGML_OPENMP=OFF`, `GGML_OPENCL=ON`, embedded Adreno kernels) through Kitware's
+  native ARM64 cmake, which the task downloads itself (pinned by sha256, cached
+  under `target/`). The pip/uv cmake is x64-emulated on WoA and reports
+  `CMAKE_SYSTEM_PROCESSOR=AMD64`, which makes ggml compile x86 sources into the
+  ARM64 build. The recipe downloads the pinned Khronos OpenCL headers, uses Python
+  for kernel embedding, passes `--target=aarch64-pc-windows-msvc` to clang-cl
+  explicitly because the CI runner's LLVM may be x64-emulated, and checks every
+  packaged library's COFF machine with `llvm-readobj` before upload. The archive
+  carries one generic `ggml-cpu.lib` (NEON is the AArch64 baseline, with no
+  AVX-style variants) plus `ggml-opencl.lib`, and no `ggml-vulkan.lib`. Patches
+  0007/0008 provide optional runtime loading and the X1E Q8 integer-dot path;
+  no OpenCL import library is linked.
 - **`chore fetch-libs`** prints platform `windows-aarch64-msvc` and downloads the
   bundle from the release printed by `chore libs-tag`. If that asset is missing,
   publish it with `chore upload-libs` first; for a local build, run
@@ -75,9 +78,13 @@ contract live in `plans/windows-arm-support/app_spec.txt`.
   runtime DLL); `ggml-rs-sys/build.rs` links `advapi32` on Windows because
   ggml-cpu reads the CPU brand string from the registry; the configure passes
   `-DCMAKE_RC_COMPILER=llvm-rc` because cmake looks next to clang-cl for
-  lld-link/llvm-mt but not for the resource compiler; Vulkan stays off — the
-  loader exists on WoA but there is no SDK and the Adreno backend is unverified,
-  so `ggml-rs-sys/build.rs` links `ggml-vulkan` on x86_64 Windows only.
+  lld-link/llvm-mt but not for the resource compiler. Vulkan and Hexagon stay off.
+  OpenCL needs no SDK or import library at cargo link time: patch 0007 resolves
+  the loader and its exports at runtime, so a missing OpenCL.dll or unusable ICD
+  leaves startup and CPU transcription intact. A Qualcomm driver is a runtime
+  prerequisite only for Adreno inference; it is not bundled or installed by the
+  build. The Cohere-only hybrid and its validation/release gate are documented in
+  `plans/snapdragon-cohere-gpu/plan.json`.
 
 ## Bumping ggml
 

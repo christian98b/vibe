@@ -1,0 +1,377 @@
+{
+  "schema_version": 1,
+  "id": "snapdragon-cohere-gpu",
+  "title": "Cohere Transcribe 2 auf Snapdragon: CPU und Adreno-GPU",
+  "status": "in_progress",
+  "plan_only": false,
+  "implementation_authorized": true,
+  "release_authorized": true,
+  "goal": "Auf nativem Windows ARM64 soll Cohere Transcribe 2 waehlbar auf der CPU oder mit OpenCL auf der Adreno-GPU laufen. Der erste Schritt beschleunigt Encoder, CTC und Boundary-Head auf der GPU; Decoder, KV-Caches und Alignment bleiben auf dem bewährten CPU-Pfad. Andere Engines und Diarization bleiben auf diesem Geraetetyp vorerst auf der CPU.",
+  "user_decisions": {
+    "first_engine": "Cohere, konkret das vorhandene cohere_v2-GGUF-Format und Cohere Transcribe 2",
+    "initial_hardware": [
+      "CPU",
+      "Adreno-GPU ueber ggml OpenCL"
+    ],
+    "npu_decision": "Vorerst nur GPU. Hexagon NPU, QNN, Testsignierung und Secure-Boot-Aenderungen sind nicht Teil dieses Plans.",
+    "selection": "Die vorhandenen Einstellungen model.noGpu und model.gpuDevice wiederverwenden; keine neue Config-Schicht.",
+    "test_environment": "Lokale Linux-ARM64-Tests laufen in temporären Docker-Containern. Zusätzliche native Windows- und Adreno-Tests auf diesem Snapdragon wurden ausdrücklich freigegeben. Treiberinstallationen bleiben separat freizugeben; Releases bleiben gesperrt.",
+    "release": {
+      "scope": "Full minor prerelease approved on 2026-12-31: push the implementation to origin/main, publish libs r12, server-v0.8.0, and app v3.6.0 with changelog and signed artifacts.",
+      "libs_tag": "libraries-ggml-v0.22.0-r12",
+      "server_tag": "server-v0.8.0",
+      "app_version": "3.6.0",
+      "app_release_tag": "v3.6.0",
+      "release_request_tag": "release-v3.6.0",
+      "channel": "prerelease only; no stable or beta channel promotion authorized"
+    },
+    "open_validations": "AC-04, AC-07, and AC-09 remain unproven and are accepted only as documented prerelease limitations; they are not checked off."
+  },
+  "current_state": [
+    {
+      "finding": "Windows ARM64 ist derzeit bewusst CPU-only; Vulkan wird nur fuer x86_64 Windows gelinkt.",
+      "evidence": [
+        "docs/ARCHITECTURE.md",
+        "server/libs/libs.chore",
+        "server/crates/ggml-rs-sys/build.rs"
+      ]
+    },
+    {
+      "finding": "CPU-Schalter und GPU-Auswahl existieren bereits durchgaengig bis Engine::load. Nur Cohere verwirft gpu_device und waehlt automatisch das erste GPU-Backend.",
+      "evidence": [
+        "desktop/src/pages/settings/sections/models.tsx",
+        "desktop/src/pages/main/hooks/use-transcribe-queue.ts",
+        "desktop/src-tauri/src/server/process.rs",
+        "server/crates/vibe-server/src/engine.rs",
+        "server/crates/cohere-rs/src/load.rs"
+      ]
+    },
+    {
+      "finding": "Das gepinnte ggml v0.22.0 enthaelt OpenCL mit eingebetteten Adreno-Kerneln, linkt OpenCL.dll aber fest. Ohne optionales Laden wuerde vibe-server auf Geraeten ohne Treiber bereits vor dem Start scheitern.",
+      "evidence": [
+        "server/ggml-src/src/ggml-opencl/CMakeLists.txt",
+        "server/ggml-src/CMakeLists.txt",
+        "server/libs/patches/0003-vulkan-dynamic-loader.patch"
+      ]
+    },
+    {
+      "finding": "Der Cohere-Decoder hat nur ein Backend im Scheduler. Die lokale Nano-Q4_K_M-Tensorliste speichert dec.embed.token.weight als Q6_K; OpenCL akzeptiert dieses GET_ROWS nicht. Ein unveraenderter GPU-Decoder kann daher mitten in der Transkription abbrechen.",
+      "evidence": [
+        "server/crates/cohere-rs/src/decoder.rs",
+        "server/ggml-src/src/ggml-opencl/ggml-opencl.cpp",
+        "plans/cohere-transcribe/tensors.txt",
+        "plans/cohere-transcribe/cohere-transcribe_001.py"
+      ]
+    },
+    {
+      "finding": "Ein registriertes OpenCL-Backend ist prozessglobal als GPU sichtbar. Ohne ausdrueckliche Gates wuerden auch Whisper, Parakeet, Nemotron, Zipformer und Diarization ungeprueft auf die Adreno wechseln.",
+      "evidence": [
+        "server/ggml-src/src/ggml-backend-reg.cpp",
+        "server/crates/parakeet-rs/src/load.rs",
+        "server/crates/nemotron-rs/src/model.rs",
+        "server/crates/zipformer-rs/src/load.rs",
+        "server/crates/nemotron-diarize-rs/src/model.rs",
+        "server/crates/vibe-server/src/server/diarization.rs"
+      ]
+    },
+    {
+      "finding": "Cohere-Backendfehler werden derzeit nicht als gpu_error klassifiziert; der vorhandene automatische CPU-Retry wuerde daher nicht zuverlaessig ausgeloest.",
+      "evidence": [
+        "server/crates/vibe-server/src/failure.rs",
+        "desktop/src-tauri/src/cmd/server_cmd.rs"
+      ]
+    }
+  ],
+  "scope": {
+    "in": [
+      "Native Builds fuer aarch64-pc-windows-msvc",
+      "Cohere Transcribe 2 im vorhandenen cohere_v2-GGUF-Format, einschließlich Nano-Testmodell und groesstem auslieferbaren 2B-Q4_K_M-Modell",
+      "CPU-/Adreno-Auswahl ueber die vorhandenen Einstellungen",
+      "Hybride inference: Encoder, CTC und Boundary-Head auf OpenCL mit vorhandenem CPU-Fallback; Decoder, KV-Caches und Alignment auf CPU",
+      "Optionales Laden von OpenCL.dll, damit CPU-Start und CPU-Transkription ohne Treiber weiter funktionieren",
+      "Noetige Build-, Packaging-, Test-, Release- und Dokumentationsänderungen"
+    ],
+    "out": [
+      "Hexagon NPU, ONNX Runtime/QNN, Testsignierung und Secure-Boot-Aenderungen",
+      "Vollstaendiger GPU-Decoder oder ein Umbau seines Schedulers",
+      "GPU-Beschleunigung fuer Whisper, Parakeet, Nemotron, Zipformer, VAD oder Diarization auf Windows ARM64",
+      "Vulkan auf Windows ARM64",
+      "Neues Modellformat, neue Inference-Runtime oder neue Config-Keys",
+      "Automatische Treiberinstallation oder unbesehenes Mitpaketieren von Qualcomm-Laufzeitdateien",
+      "Veroeffentlichung von Libs, Server oder App ohne separate ausdrueckliche Freigabe"
+    ]
+  },
+  "design": {
+    "backend": "ggml OpenCL mit GGML_OPENCL_EMBED_KERNELS=ON und GGML_OPENCL_USE_ADRENO_KERNELS=ON. Zuerst den vorhandenen Pin v0.22.0 pruefen; ein GGML-Upgrade nur bei nachweisbarem Bedarf und als eigener REVIEWPUNKT.",
+    "execution_flow": "Audio/VAD und Mel auf CPU -> Encoder/CTC/Boundary auf Adreno mit CPU-Fallback -> Encoder-Ausgabe als Host-Slice zuruecklesen -> Decoder, KV-Caches und Wort-Alignment auf CPU",
+    "hybrid_gate": "Die CPU-Decoder-Verdrahtung an der tatsaechlichen Backend-Registry OpenCL erkennen, nicht nur an windows/aarch64. So erbt ein spaeteres Vulkan-on-WoA nicht versehentlich diesen Pfad. Andere Plattformen behalten ihr bisheriges Decoder-Verhalten.",
+    "device_selection": "Cohere verwendet dieselbe rohe ggml-Registry-ID, die vibe-server devices bereits ausgibt. Negative/nicht gesetzte IDs bedeuten automatisch erstes GPU/IGPU. Vor dem Initialisieren Typ GPU/IGPU pruefen; eine ungueltige ID oder die CPU-ID darf niemals als GPU behandelt werden. Am Auswahlcode dokumentieren, dass raw Index und GPU-Ordinal im heutigen Register-Layout zusammenfallen und bei neuen Backends erneut zu pruefen sind.",
+    "engine_isolation": "Engine::load erzwingt auf windows/aarch64 fuer alle Nicht-Cohere-Engines no_gpu. server/diarization.rs erzwingt dort ebenfalls CPU. Die Hardware-UI wird auf Windows ARM64 nur fuer Cohere angeboten, damit sie keine nicht funktionierende GPU-Auswahl fuer andere Modelle zeigt.",
+    "optional_opencl": "OpenCL.dll zur Laufzeit ueber einen vollstaendigen cl*-GetProcAddress-Dispatcher (34 aktive Funktionen) laden, ohne OpenCL.lib, delayimp oder harten Import. Die Loader-Review hat Delay-Load verworfen: Eine sichere Variante braucht ebenfalls Probe-Haertung, SEH-Hooks und Flags fuer jedes Binary. Fehlende DLLs/Exporte und Probe-Fehler registrieren 0 Devices; GGML_OPENCL_DLL ueberschreibt den DLL-Namen fuer Tests. Probe-Pfade muessen statt Abort kontrolliert leer zurueckgeben.",
+    "error_handling": "cohere_rs::Error::Backend in failure.rs als gpu_error klassifizieren und Load- wie Transkriptions-Retry testen. Im Hybrid kann auch ein CPU-Decoderfehler zunaechst als gpu_error erscheinen; der einmalige volle CPU-Retry ist sicher, aber metrisch ungenau und muss dokumentiert bleiben.",
+    "config_and_ui": "Keine Migration und keine neuen Config-Keys. Vorhandene CPU-Switch- und Device-Select-Komponenten wiederverwenden. Neue sichtbare Texte nur wenn ein E2E-Befund sie wirklich erfordert; dann Übersetzung und check-i18n mitplanen."
+  },
+  "phases": [
+    {
+      "id": "phase-0",
+      "title": "Isolierter Hardware- und Machbarkeits-Spike",
+      "status": "completed",
+      "completed": true,
+      "evidence": [
+        "phase0-cpu-baseline.txt: Nano-CPU-Referenz erfolgreich, Exit 0, 1.055 s",
+        "phase0-opencl-probe.txt: Qualcomm Adreno X1-85 über Qualcomm und OpenCLOn12 sichtbar",
+        "phase0-ggml-devices.txt: GGML-Build 200/200 erfolgreich; raw ID 0 = OpenCL/Adreno, ID 1 = CPU",
+        "snapdragon-cohere-gpu_001.py: 192 Exporte, alle 34 aktiven Dispatcher-Symbole vorhanden; nur fuer den fruehen Hard-Link-Spike",
+        "OpenCL-Loader-Review: vollstaendiger GetProcAddress-Dispatcher statt Delay-Load ausgewaehlt",
+        "final-native-server-tests.txt: 220 passed, 0 failed, 7 ignored on native ARM64.",
+        "final-measurement-summary.json: Nano and 2B, single and long58, CPU and hybrid; exit 0, wall time, RTF, working set and pagefile recorded.",
+        "final-fallback-share.json: Nano 2309/2407 OpenCL nodes (4.07% CPU fallback), 2B 4445/4639 (4.18% CPU fallback), excluding the intentional CPU decoder.",
+        "final-cpu-fallback-missing.txt, final-cpu-fallback-broken-icd.txt and final-cpu-fallback-many-icd.txt: controlled empty GPU registration and exact CPU transcripts."
+      ],
+      "authorization": "Implementation und zusätzliche native Host-Tests auf dem Snapdragon sind freigegeben. Treiber-/SDK-Systeminstallationen bleiben separat freizugeben; vorhandene Treiber und Scratch-Header unter plans/snapdragon-cohere-gpu/ werden verwendet.",
+      "tasks": [
+        "Genauen Snapdragon, Adreno, Windows-Build, Grafik-/NPU-Treiberversionen und OpenCL-ICD dokumentieren; CPU-Referenzlauf und Speicherbedarf messen.",
+        "Vorhandenen Adreno-Treiber und Python verwenden; keine Systeminstallation. Versionen, Quellen und Hashes festhalten; keine NPU-Treiber oder Boot-Einstellungen anfassen.",
+        "ggml v0.22.0 mit vorhandenem clang-cl/Ninja-Rezept und OpenCL statt Vulkan/Hexagon bauen. Die Importbibliothek nur fuer den fruehen Hard-Link-Probe erzeugen; der finale Dispatcher braucht keine.",
+        "Optionales Laden beweisen: fertige Test-Binary ohne harten OpenCL.dll-Import; Start, devices und CPU-Transkription mit fehlender DLL, ohne passendes ICD und mit altem ICD pruefen.",
+        "Hybrid-Verdrahtung im Spike bauen und mit Nano-Q4_K_M sowie dem groessten 2B-Q4_K_M testen. Kurze Datei und Long-Form mit Chunk-Naht abdecken.",
+        "CPU gegen Hybrid vergleichen: Referenztext, Wortfolge, Wortzeiten, Laufzeit/RTF, Speicher und sichtbarer OpenCL-/CPU-Fallback-Anteil. Tatsaechliche Tensor-Typen des 2B-Modells ebenfalls erfassen."
+      ],
+      "exit_criteria": [
+        "Der Encoder rechnet nachweislich auf OpenCL und nicht nur auf dem CPU-Fallback.",
+        "Nano und 2B laufen vollstaendig durch Encoder und CPU-Decoder ohne Abbruch; Long-Form verliert oder dupliziert keine Worte an Chunk-Nähten.",
+        "CPU-Start und CPU-Transkription funktionieren ohne OpenCL.dll und ohne passendes Gerät.",
+        "Speicher und Laufzeit sind gemessen und als Ergebnis präsentiert; bei erheblicher Verschlechterung oder fast vollem CPU-Fallback stoppt der Plan vor der Implementation."
+      ],
+      "limits": "Missing DLL and broken/old ICD behavior was simulated with GGML_OPENCL_DLL and scratch fixtures on the Snapdragon host. A physically clean ARM64 system without a driver remains a phase-4 check. Numerical differences are recorded under validation_performed_for_this_plan."
+    },
+    {
+      "id": "phase-1",
+      "title": "OpenCL-Build und Packaging",
+      "status": "completed",
+      "completed": true,
+      "tasks": [
+        "server/libs/libs.chore: ARM64-Flags auf OpenCL umstellen, ggml-opencl.lib stage-n, gepinnte Khronos-Header per Hash bereitstellen, Kernels eingebettet lassen und server/libs/revision im selben Commit erhoehen.",
+        "server/libs/patches/0007-opencl-dynamic-loader.patch: vollstaendigen Dispatcher und kontrollierte Probe-Fehlerpfade ohne Abort hinzufuegen; server/libs/ggml-version nur bei einem begruendeten Pin-Wechsel ändern.",
+        "server/crates/ggml-rs-sys/build.rs: ggml-opencl nur fuer Windows ARM64 linken, ohne OpenCL.lib oder delayimp; x64-Vulkan und vibe-server/build.rs unveraendert lassen, sofern der Linkbeweis nichts anderes zeigt.",
+        ".github/workflows/server-libs.yml: gepinnte OpenCL-Header und Python auf windows-11-arm bereitstellen, ohne Qualcomm-SDK oder Importbibliothek.",
+        ".github/workflows/server-release.yml und server/chorefile: benoetigte Dateien paketieren und per llvm-readobj sicherstellen, dass weder ein harter noch ein Delay-Import auf OpenCL.dll entstanden ist.",
+        ".github/workflows/server-test.yml: ARM64-CPU-Smoke ergaenzen; echten Adreno-Nachweis nicht aus einem VM-Runner behaupten."
+      ],
+      "evidence": [
+        "server/libs/libs.chore and server/libs/revision: local ARM64 OpenCL build/staging inputs are present; revision is 12.",
+        "patch-order-check.txt: sorted 0001 through 0008 apply cleanly; the patched ggml-opencl.cpp SHA-256 is unchanged (d103374d445a32d3b7777258ff83086fb09b298d360f5d30a63e3a3d0ad80c82).",
+        "final-import-check-all.txt: all 22 inspected ARM64 server/test/example binaries have no OpenCL.dll import.",
+        "review-dispatcher-validation.txt: 192 exports inspected, all 34 required dispatcher exports present, 0 missing.",
+        "chore check and workflow YAML parsing pass. GitHub workflow execution and publication of r12 were not run; those remain release gates."
+      ],
+      "limits": "Local build and import evidence is complete; CI execution and publishing the r12 bundle are intentionally not claimed."
+    },
+    {
+      "id": "phase-2",
+      "title": "Cohere-Auswahl, Hybrid und Engine-Gates",
+      "status": "completed",
+      "completed": true,
+      "tasks": [
+        "server/crates/vibe-server/src/engine.rs: gpu_device an Cohere weiterreichen und auf windows/aarch64 alle anderen Engines auf CPU zwingen.",
+        "server/crates/cohere-rs/src/load.rs: load_with um die Geräte-ID erweitern, rohe Registry-ID mit GPU/IGPU-Typpruefung aufloesen und negative IDs als Auto behalten.",
+        "In load.rs den OpenCL-Hybrid verdrahten: cpu_backend auch bei vorhandenem Device erzeugen, Decoder mit model.weights und cpu_backend statt device.ctx und GPU-Backend bauen. Encoder bleibt unveraendert auf self.tensor()/device.ctx.",
+        "Model::backend(), Kommentare und Load-Logging an die Hybrid-Wirklichkeit anpassen oder den inzwischen ungenutzten Helfer vollstaendig entfernen. Dekoder-Tensoren nicht versehentlich ueber self.tensor() in den CPU-Decoder geben.",
+        "server/crates/cohere-rs/examples/transcribe.rs und weitere load_with-Aufrufer auf die neue Signatur umstellen; Auto-Verhalten fuer das Beispiel beibehalten.",
+        "server/crates/vibe-server/src/server/diarization.rs: Diarization auf windows/aarch64 auf CPU zwingen.",
+        "server/crates/vibe-server/src/failure.rs: Cohere-Backendfehler und CPU-Retry klassifizieren.",
+        "Gezielte Tests in cohere-rs/src/load/tests.rs, engine.rs und failure.rs fuer Auto, gueltige/ungueltige IDs, Hybrid-Verdrahtung, Nicht-Cohere-Gate und gpu_error ergaenzen."
+      ],
+      "evidence": [
+        "final-native-server-tests.txt: device ID, automatic GPU/IGPU order, exact OpenCL hybrid gate, failure classification and runtime policy tests pass.",
+        "final-whisper-gate-probe.txt: real Engine::load with GPU ID 0 reports engine_on_gpu=false; final-cohere-gate-probe.txt reports engine_on_gpu=true for Cohere.",
+        "final-gate-parakeet.txt, final-gate-nemotron.txt and final-gate-zipformer.txt log backend=cpu; final-diarization-gate-test.txt passes and logs diarizer ready backend=\"CPU\".",
+        "e2e-induced-load-retry.json and e2e-induced-retry-counts.json: induced invalid ID produces gpu_error, one replacement sidecar and gpu_fallback."
+      ]
+    },
+    {
+      "id": "phase-3",
+      "title": "Vorhandene UI und Desktop-Pfade",
+      "status": "completed",
+      "completed": true,
+      "tasks": [
+        "desktop/src/pages/settings/sections/models.tsx und view-model.ts: auf Windows ARM64 die Hardware-Auswahl nur bei capabilities.engine == cohere anbieten; vorhandene Controls fuer Cohere unveraendert nutzen.",
+        "desktop/src/mock-tauri/handlers/server.ts und fokussierte UI-Tests um einen Adreno-/WoA-Fall ergaenzen. use-transcribe-queue.test.ts und gpu-memory.test.ts fuer Retry und remembered CPU-Zustand mitlaufen lassen.",
+        "Queue, Hotkey, Tauri process.rs und Handoff nur auf Durchreichung pruefen; dort keine Aenderung vornehmen, solange die vorhandenen model.noGpu/model.gpuDevice-Werte unveraendert ankommen.",
+        "Keine neue Dropdown- oder Einstellungsarchitektur und keine Migration einfuehren."
+      ],
+      "evidence": [
+        "e2e-evidence.md: real isolated WebView E2E for Adreno selection, exact short CPU/Adreno transcripts, long-form segments, Whisper hardware hiding and clean final CSP.",
+        "Temporary Docker desktop run: 49 files and 362 tests passed; desktop/website typechecks passed; ESLint exited 0 with two existing warnings; i18n passed with existing fallback warnings.",
+        "desktop-retry-rust-tests.txt: 70 passed, 0 failed, 1 ignored, including gpu_error retry and no second retry.",
+        "desktop/src/pages/settings/sections/models.test.tsx: 6 focused WoA/UI tests passed."
+      ]
+    },
+    {
+      "id": "phase-4",
+      "title": "Verifikation, Dokumentation und separate Release-Freigabe",
+      "status": "in_progress",
+      "completed": false,
+      "tasks": [
+        "Server: cargo fmt, clippy und Tests fuer cohere-rs sowie vibe-server auf native ARM64 ausfuehren; zusaetzlich den hardware-abhaengigen Integrationstest auf dem Snapdragon ausfuehren.",
+        "Desktop: chore test, chore check-types, chore lint und bei Textänderungen chore check-i18n ausfuehren.",
+        "Reale App auf dem Snapdragon mit chore e2e-build, chore e2e-app und chore e2e pruefen: Cohere waehlen, CPU-Lauf, Adreno-Lauf, Geraeteanzeige, CPU-Retry und Long-Form.",
+        "Auf einem sauberen ARM64-System ohne OpenCL-Treiber Start und CPU-Transkription wiederholen. Auf vorhandenen Plattformen Regressionstests fahren; nicht vorhandene GPU-Hardware nicht als getestet behaupten.",
+        "docs/ARCHITECTURE.md, docs/BUILDING.md, server/docs/ARCHITECTURE.md und server/docs/BUILDING.md von CPU-only auf den neuen, begrenzt gueltigen Stand aktualisieren. Den Verweis in libs.chore auf diesen Plan setzen; das historische windows-arm-support/feature_list.json nicht umschreiben.",
+        "Erst nach separater Release-Freigabe: libs-Revision veroeffentlichen, anschliessend Server-Release erzeugen, .server-version anheben und App-Release/Create-Changelog gesondert freigeben lassen. desktop/src-tauri/src/updater/ nicht anfassen."
+      ],
+      "evidence": [
+        "Native ARM64 server tests, temporary Docker desktop tests, real Snapdragon E2E, measurements and documentation updates are present.",
+        "x64-cargo-check.txt passes. x64-regression.txt stops at link time on cached-ggml/MSVC STL symbol mismatch; zero x64 tests executed.",
+        "A physically clean ARM64 system without OpenCL driver was not available; missing-DLL/ICD tests are simulations on the host.",
+        "release_authorized=true for the full minor prerelease. The automatic GPU→IGPU→CPU default is approved; libs r12, server-v0.8.0, and app v3.6.0 are the target tags."
+      ]
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-01",
+      "completed": true,
+      "criterion": "vibe-server devices listet die Adreno als OpenCL-GPU; dieselbe ID ist in den vorhandenen Cohere-Einstellungen auswaehlbar.",
+      "proof": "Gerätelog, JSON-Ausgabe und E2E-Screen/Text auf dem physischen Snapdragon",
+      "evidence": "final-devices-real.txt and e2e-evidence.md: raw index 0, GPUOpenCL/type gpu, Adreno X1-85; the same ID appears in the real Cohere settings dropdown."
+    },
+    {
+      "id": "AC-02",
+      "completed": true,
+      "criterion": "CPU-Auswahl laesst saemtliche Cohere-Berechnungen auf der CPU; Adreno-Auswahl nutzt nachweislich OpenCL fuer Encoder/CTC/Boundary und den bestehenden CPU-Decoder.",
+      "proof": "Backend-Logs fuer beide Modi und vollständiger Referenz-Transkriptvergleich",
+      "evidence": "2b-cpu-*-debug.txt versus 2b-hybrid-*-debug.txt: backend=cpu decoder=cpu versus backend=OpenCL decoder=cpu; final-fallback-share.json and final-measurement-summary.json contain the full comparison.",
+      "notes": "The comparison is not claimed to be bit-identical. Earlier Nano multi.wav differed by “Well, it” → “Well it” and “about that?” → “about the?”. Final 2B long58 differs only by “the?” → “the...”; word sequence and segment counts match. Final Nano single/long58 and 2B single match exactly."
+    },
+    {
+      "id": "AC-03",
+      "completed": true,
+      "criterion": "Nano und groesstes 2B-Q4_K_M bestehen kurze und lange Dateien ohne Absturz, Wortverlust oder Duplikation an Chunk-Nähten.",
+      "proof": "CPU/Hybrid-Diff mit Text, Wortzeiten, Laufzeit und Speicher pro Modell",
+      "evidence": "final-measurement-summary.json: all Nano/2B single/long58 CPU and hybrid runs exit 0; word sequences and segment counts match, with text diffs recorded. measure-*.json supplies runtime, RTF and memory for every pair.",
+      "notes": "No crash or chunk-seam word loss/duplication was found. The earlier Nano multi substitutions and final 2B punctuation difference remain documented rather than hidden."
+    },
+    {
+      "id": "AC-04",
+      "completed": false,
+      "criterion": "Ohne OpenCL.dll oder passendes ICD startet vibe-server, devices faellt auf leere GPU-Liste zurueck und CPU-Transkription funktioniert. Die Binary hat keinen harten OpenCL.dll-Import.",
+      "proof": "Sauberer ARM64-Test plus dumpbin-/Importpruefung",
+      "evidence": "final-import-check-all.txt proves 22/22 binaries have no hard OpenCL.dll import. final-devices-missing/broken-icd/no-exports/many-icd.txt and final-cpu-fallback-*.txt prove controlled empty registration and CPU transcripts using scratch overrides.",
+      "notes": "Open: the required physically clean ARM64-system-without-driver test was not run. Do not treat the simulated missing-DLL/ICD result as that clean-system proof."
+    },
+    {
+      "id": "AC-05",
+      "completed": true,
+      "criterion": "Whisper, Parakeet, Nemotron, Zipformer und Diarization bleiben auf Windows ARM64 auf CPU; die UI bietet ihnen keine scheinbar funktionierende Adreno-Auswahl.",
+      "proof": "Engine-Gate-Tests, Backend-Logs und WoA-UI-Test",
+      "evidence": "final-whisper-gate-probe.txt (engine_on_gpu=false), final-gate-parakeet/nemotron/zipformer.txt (backend=cpu), final-diarization-gate-test.txt (backend=\"CPU\"), native runtime_policy tests and the WoA UI tests/E2E."
+    },
+    {
+      "id": "AC-06",
+      "completed": true,
+      "criterion": "Eine ungueltige oder auf CPU zeigende Geräte-ID wird niemals als GPU initialisiert; der Fehler und ein etwaiger CPU-Fallback sind sichtbar.",
+      "proof": "Unit-Test und manueller E2E-Fall",
+      "evidence": "final-native-server-tests.txt includes gpu_selection_uses_raw_registry_indices_and_rejects_invalid_devices; final-invalid-device-99.txt and final-invalid-device-1.txt fail cleanly; the real E2E invalid-ID case returns gpu_fallback after one CPU respawn."
+    },
+    {
+      "id": "AC-07",
+      "completed": false,
+      "criterion": "Ein Cohere-OpenCL-Fehler erzeugt gpu_error und hoechstens einen kontrollierten vollen CPU-Retry; kein falscher Backend-Erfolgsnachweis.",
+      "proof": "failure.rs-Tests plus induzierter Load-/Transkriptionsfehler",
+      "evidence": "failure.rs tests pass in final-native-server-tests.txt. Real E2E induced load fault: invalid ID 99 → gpu_error → exactly one replacement sidecar → gpu_fallback → exact CPU transcript; desktop-retry-rust-tests.txt proves no second transcription retry.",
+      "notes": "Open: the induced fault was load-time device resolution, not a transcription-time OpenCL kernel fault. The transcription-time branch has unit/mock coverage only; no physical GPU fault was induced."
+    },
+    {
+      "id": "AC-08",
+      "completed": true,
+      "criterion": "CPU- und Hybrid-Laufzeit, RTF, Speicher und CPU-Fallback-Anteil sind dokumentiert. Bei spürbarer Verschlechterung wird nicht still auf GPU-Default umgestellt.",
+      "proof": "Messprotokoll und ausdrueckliche Default-Entscheidung vor Release",
+      "evidence": "final-measurement-summary.json and final-fallback-share.json document wall time, RTF, memory and fallback share for Nano and 2B. The user explicitly approved the automatic GPU→IGPU→CPU default for the v3.6.0 prerelease on 2026-12-31.",
+      "notes": "Default decision made: negative or unset GPU IDs preserve automatic GPU→IGPU→CPU selection; noGpu forces CPU. The higher hybrid memory use and documented numerical differences are accepted for this prerelease, not hidden."
+    },
+    {
+      "id": "AC-09",
+      "completed": false,
+      "criterion": "Bestehende Plattformen und Einstellungen bleiben kompatibel; keine Config-Migration und keine ungepruefte Verhaltensänderung ausserhalb Windows ARM64.",
+      "proof": "Vorhandene Test-Suites und Review des finalen Diffs",
+      "evidence": "x64-cargo-check.txt passes; native ARM64 tests, temporary Docker desktop tests, focused desktop Rust tests and final code reviews pass. No config migration or new config keys were introduced.",
+      "notes": "Open: x64-regression.txt failed at link time before running tests because the cached x64 ggml bundle and installed MSVC 14.42 STL imports disagree. Other OS/GPU hardware was not tested; compatibility is not claimed as fully proven."
+    }
+  ],
+  "risks": [
+    {
+      "risk": "Der gepinnte GGML-Stand oder clang-cl baut OpenCL nicht zuverlaessig fuer ARM64.",
+      "mitigation": "Zuerst Pin unveraendert spiken; Upgrade nur mit neuen Headern, Revision-Reset und gesondertem Review."
+    },
+    {
+      "risk": "Dispatcher oder Probe-Haertung uebersieht einen Abort-Pfad bei fehlender DLL, fehlendem Export oder altem ICD.",
+      "mitigation": "Missing-DLL-/Export-/Old-ICD-Tests und Review aller Probe-Pfade sind harte Gates; bei einem Abort gibt es kein Release."
+    },
+    {
+      "risk": "Der Encoder faellt fuer viele Operatoren auf CPU zurueck oder ist auf Adreno langsamer.",
+      "mitigation": "Fallback-Anteil und RTF messen; nicht als GPU-Beschleunigung ausrollen, wenn der Nutzen nicht belegt ist."
+    },
+    {
+      "risk": "Das 2B-Modell ueberschreitet gemeinsame RAM-/GPU-Buffer-Limits.",
+      "mitigation": "Groesstes Modell verpflichtend messen; vorhandene CPU-Fallback nutzen. Decoder-Tensoren erst bei nachweisbarem Bedarf vom Upload ausnehmen."
+    },
+    {
+      "risk": "Qualcomm-Treiber oder Importbibliotheken duerfen nicht weiterverteilt werden.",
+      "mitigation": "Lizenz vor Packaging pruefen; bis dahin keine Laufzeitdateien unbesehen bündeln und Treiber als dokumentierte Voraussetzung behandeln."
+    },
+    {
+      "risk": "Hybrid-Fehler aus dem CPU-Decoder werden metrisch als GPU-Fallback gezählt.",
+      "mitigation": "Verhalten dokumentieren und testen; eine feingranulare Stage-Klassifikation nur bei Bedarf als Folgearbeit."
+    },
+    {
+      "risk": "Die lokale libs-Revision 12 ist noch nicht veröffentlicht; ein Server-Tag würde das Bundle nicht finden.",
+      "mitigation": "Vor server-v0.8.0 muss libraries-ggml-v0.22.0-r12 veröffentlicht und verifiziert sein. Der Release läuft als Prerelease; offene Validierungen werden nicht als bestanden dargestellt."
+    }
+  ],
+  "review": {
+    "independent_review": "Mehrere read-only Code-/Plan-Reviews plus eine spezialisierte OpenCL-Loader-Review und eine finale ponytail-review gegen Diff, Aufrufer und gepinnte ggml-Quellen",
+    "adopted": [
+      "Vollstaendiger GetProcAddress-Dispatcher statt Delay-Load nach der Loader-Review",
+      "Optionales OpenCL-Laden als harte Voraussetzung",
+      "Hybrider CPU-Decoder statt GPU-Decoder mit Kopier-Fallback",
+      "Zentrale Nicht-Cohere- und Diarization-Gates",
+      "Cohere-Fehlerklassifikation und benannte Build-/Testpfade",
+      "Patch-Reihenfolge explizit sortiert und Broadcast-Guards in 0007 dokumentiert",
+      "ARM64-CI-Job als CPU-Fallback benannt, damit kein Adreno-Nachweis vorgetäuscht wird"
+    ],
+    "decision": "Die rohe Registry-ID bleibt fuer diesen eng begrenzten Scope erhalten; eine globale Umstellung aller Gerätelisten auf Ordinale ist nicht Teil des Plans. Typpruefung und Kommentar zur Register-Reihenfolge sind Pflicht.",
+    "not_checked": "Physisch sauberes ARM64-System ohne Treiber, Transkriptionszeit-Hardwarefault, verlinkte x64-Tests und andere OS/GPU-Hardware; GitHub-Workflow-Ausführung und Release-Veröffentlichung. Echte Adreno-Messwerte liegen in den genannten Evidence-Dateien, werden aber nicht auf andere Geräte verallgemeinert."
+  },
+  "sources": [
+    "https://github.com/ggml-org/llama.cpp/blob/master/docs/backend/snapdragon/README.md",
+    "https://github.com/ggml-org/llama.cpp/blob/master/docs/backend/snapdragon/windows.md",
+    "docs/ARCHITECTURE.md",
+    "server/docs/ARCHITECTURE.md",
+    "server/libs/libs.chore",
+    "server/crates/cohere-rs/src/load.rs",
+    "server/crates/cohere-rs/src/model.rs",
+    "server/crates/cohere-rs/src/decoder.rs",
+    "server/ggml-src/src/ggml-opencl/ggml-opencl.cpp",
+    "server/ggml-src/src/ggml-backend-reg.cpp"
+  ],
+  "validation_performed_for_this_plan": {
+    "code_and_documentation_review": "done",
+    "independent_review": "done; no Must fix findings; sorted patch order and CI job naming addressed; r12 publication remains a release gate",
+    "builds": "local ARM64 build and import checks done; x64 cargo check passed; x64 linked tests blocked by cached-lib/MSVC STL mismatch",
+    "hardware_tests": "done on the physical Snapdragon with stated limits; clean-machine and transcription-time fault injection not run",
+    "docker_tests": "done in temporary Linux/ARM64 containers; desktop 49 files/362 tests passed",
+    "native_tests": "server 220 passed/0 failed/7 ignored; focused desktop Rust 70 passed/0 failed/1 ignored; real diarization gate 1 passed",
+    "numerical_differences": [
+      "Earlier Nano multi.wav: CPU “Well, it”/“about that?” versus hybrid “Well it”/“about the?”; reported as a real numerical difference.",
+      "Final 2B long58.wav: only punctuation “the?” versus “the...”; identical word sequence, 197 words and three segments in the final measurement pair.",
+      "Final Nano single/long58 and 2B single match exactly; no chunk-seam word loss or duplication was found."
+    ],
+    "default_decision": "approved_for_v3.6.0_prerelease: negative/unset GPU IDs select GPU→IGPU→CPU; noGpu forces CPU",
+    "productive_code_changed": true,
+    "drivers_or_boot_settings_changed": false,
+    "release_published": false,
+    "release_authorization": "full minor prerelease approved on 2026-12-31: libs r12, server-v0.8.0, app v3.6.0; no stable/beta channel promotion"
+  },
+  "completed": false
+}

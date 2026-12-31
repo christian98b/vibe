@@ -55,6 +55,12 @@ jobs:
         if: runner.os == 'Windows' && matrix.windows_lib_flavor == 'gnu'
         shell: pwsh
         run: echo "$env:RUNNER_TEMP\msys64\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+      - name: Setup Python for embedded OpenCL kernels
+        if: runner.arch == 'ARM64'
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          architecture: arm64
       - name: Setup chore
         uses: getchore/setup-chore@v1
       - name: Build and upload

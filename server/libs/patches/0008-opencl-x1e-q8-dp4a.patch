@@ -1,0 +1,30 @@
+opencl: use the integer-dot Q8 GEMM on Adreno X1E
+
+The regular noshuffle Q8 path drops phrases in the Cohere nano reference
+with the Qualcomm E031.50 driver on X1-85. Enable the existing DP4A path
+for X1E as well as X2E; the explicit GGML_OPENCL_Q8_DENSE_DP4A override
+and the integer-dot capability check remain unchanged. Apply after 0007; libs.chore
+sorts the patch filenames to preserve that order.
+
+diff --git a/src/ggml-opencl/ggml-opencl.cpp b/src/ggml-opencl/ggml-opencl.cpp
+index c25db83..b316628 100644
+--- a/src/ggml-opencl/ggml-opencl.cpp
++++ b/src/ggml-opencl/ggml-opencl.cpp
+@@ -17880,12 +17880,15 @@ static void ggml_cl_mul_mat_q8_0_f32_adreno(ggml_backend_t backend, const ggml_t
+         const bool q8_dense_wimg_on = q8_dense_wimg_env && (atoi(q8_dense_wimg_env) != 0);
+ 
+         const bool q8_bin_loaded = (backend_ctx->kernel_gemm_noshuffle_q8_0_f32_bin != nullptr);
+-        // bin kernel takes precedence
++        // bin kernel takes precedence. X1E also needs the integer-dot path:
++        // the regular noshuffle Q8 GEMM drops phrases in the Cohere nano
++        // reference with the E031.50 driver; DP4A avoids that failure.
+         bool q8_dense_dp4a_on = q8_dense_wimg_on
+             ? true
+             : q8_dense_dp4a_env
+             ? (atoi(q8_dense_dp4a_env) != 0)
+-            : (backend_ctx->adreno_gen == ADRENO_GPU_GEN::X2E && !q8_bin_loaded);
++            : ((backend_ctx->adreno_gen == ADRENO_GPU_GEN::X2E ||
++                backend_ctx->adreno_gen == ADRENO_GPU_GEN::X1E) && !q8_bin_loaded);
+         // dot prod has to be available
+         q8_dense_dp4a_on = backend_ctx->has_integer_dot && q8_dense_dp4a_on;
+ 

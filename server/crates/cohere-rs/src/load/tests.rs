@@ -425,3 +425,57 @@ fn a_subsampling_factor_mismatch_is_refused() {
         "{error}"
     );
 }
+
+fn device(index: usize, kind: sys::ggml_backend_dev_type, registry_name: &str) -> DeviceInfo {
+    DeviceInfo {
+        index,
+        kind,
+        registry_name: registry_name.to_owned(),
+    }
+}
+
+#[test]
+fn gpu_selection_uses_raw_registry_indices_and_rejects_invalid_devices() {
+    let devices = vec![
+        device(0, sys::ggml_backend_dev_type_GGML_BACKEND_DEVICE_TYPE_CPU, "CPU"),
+        device(1, sys::ggml_backend_dev_type_GGML_BACKEND_DEVICE_TYPE_IGPU, "OpenCL"),
+        device(2, sys::ggml_backend_dev_type_GGML_BACKEND_DEVICE_TYPE_GPU, "Vulkan"),
+    ];
+    assert_eq!(select_device(&devices, 1).unwrap().index, 1);
+    assert_eq!(select_device(&devices, 2).unwrap().index, 2);
+
+    let error = select_device(&devices, 0).unwrap_err();
+    assert!(matches!(error, Error::Backend(message) if message.contains("not a GPU or IGPU")));
+    let error = select_device(&devices, 3).unwrap_err();
+    assert!(matches!(error, Error::Backend(message) if message.contains("invalid GPU device registry index")));
+}
+
+#[test]
+fn automatic_gpu_selection_preserves_gpu_then_igpu_order() {
+    let devices = vec![
+        device(0, sys::ggml_backend_dev_type_GGML_BACKEND_DEVICE_TYPE_IGPU, "OpenCL"),
+        device(1, sys::ggml_backend_dev_type_GGML_BACKEND_DEVICE_TYPE_CPU, "CPU"),
+        device(2, sys::ggml_backend_dev_type_GGML_BACKEND_DEVICE_TYPE_GPU, "Vulkan"),
+        device(3, sys::ggml_backend_dev_type_GGML_BACKEND_DEVICE_TYPE_GPU, "CUDA"),
+    ];
+    let candidates = automatic_candidates(&devices);
+    assert_eq!(candidates.iter().map(|device| device.index).collect::<Vec<_>>(), [2, 0]);
+
+    let integrated = &devices[..2];
+    assert_eq!(
+        automatic_candidates(integrated)
+            .iter()
+            .map(|device| device.index)
+            .collect::<Vec<_>>(),
+        [0]
+    );
+    assert!(automatic_candidates(&[]).is_empty());
+}
+
+#[test]
+fn only_the_exact_opencl_registry_name_uses_the_hybrid_decoder() {
+    assert!(opencl_hybrid("OpenCL"));
+    for name in ["opencl", "OPENCL", "OpenCL ", "Vulkan", "CUDA", ""] {
+        assert!(!opencl_hybrid(name), "{name}");
+    }
+}

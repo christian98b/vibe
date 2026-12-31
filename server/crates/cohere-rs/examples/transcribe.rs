@@ -17,7 +17,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let audio_path = args.next().ok_or("missing audio file")?;
     let language = args.next().unwrap_or_else(|| "auto".to_string());
 
-    let model = Model::load_with(model_path, true)?;
+    let model = Model::load_with(model_path, true, -1)?;
     let info = model.info();
     eprintln!(
         "model: {} ({} languages, {} encoder layers, on_gpu={})",

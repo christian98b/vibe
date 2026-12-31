@@ -89,3 +89,35 @@ jobs:
         shell: pwsh
         run: |
           .\${{ matrix.binary }} transcribe models\ggml-tiny.bin samples\jfk.wav
+
+  # The VM has no Adreno: this proves only missing-DLL CPU fallback, not GPU coverage.
+  # Real Adreno evidence is recorded manually in plans/snapdragon-cohere-gpu/.
+  test-arm64-cohere-cpu-fallback:
+    runs-on: windows-11-arm
+    env:
+      TAG: ${{ github.event.inputs.tag }}
+      ARCHIVE: vibe-server-windows-arm64-with-ffmpeg.zip
+      MODEL_URL: https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/main/cohere-transcribe-2.0-nano-Q4_K_M.gguf
+      VAD_URL: https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin
+      SAMPLE_URL: https://github.com/ggml-org/whisper.cpp/raw/master/samples/jfk.wav
+    steps:
+      - uses: actions/checkout@v5
+      - name: Download release bundle and Cohere test assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path models, samples | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/${{ github.repository }}/releases/download/$env:TAG/$env:ARCHIVE" -OutFile "$env:ARCHIVE"
+          Expand-Archive -Path "$env:ARCHIVE" -DestinationPath "." -Force
+          Invoke-WebRequest -Uri "$env:MODEL_URL" -OutFile "models/cohere.gguf"
+          Invoke-WebRequest -Uri "$env:VAD_URL" -OutFile "models/vad.bin"
+          Invoke-WebRequest -Uri "$env:SAMPLE_URL" -OutFile "samples/jfk.wav"
+      - name: Missing OpenCL DLL falls back to CPU
+        shell: pwsh
+        run: |
+          $env:GGML_OPENCL_DLL = "definitely-missing-opencl.dll"
+          $devices = ./vibe-server.exe devices | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "vibe-server devices failed without OpenCL.dll" }
+          if ($devices.Trim() -ne "[]") { throw "missing OpenCL.dll registered a device: $devices" }
+          $transcript = ./vibe-server.exe transcribe models/cohere.gguf samples/jfk.wav --vad-model models/vad.bin | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "Cohere CPU fallback transcription failed" }
+          if ($transcript -notmatch "And so, my fellow Americans") { throw "unexpected transcript: $transcript" }

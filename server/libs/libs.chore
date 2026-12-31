@@ -89,7 +89,8 @@ task build-libs {
 	git submodule update --init --depth 1 --recursive
 	# Fixes ggml has not taken yet; each file says what it is for. Drop a patch once
 	# the pinned tag carries the change, or git apply fails the build here.
-	for patch in $(find $ROOT/libs/patches *.patch) {
+	# Numeric order is required: 0008 depends on the context patched by 0007.
+	for patch in $(find $ROOT/libs/patches *.patch | sort) {
 		git apply --verbose $patch
 	}
 	cd $ROOT
@@ -107,13 +108,21 @@ task build-libs {
 		if $ARCH == x86_64 { flags="$flags -DGGML_METAL=OFF" }
 		else               { flags="$flags -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON" }
 	} else if $OS == windows && $ARCH == arm64 {
-		# Windows on ARM64 stays on the CPU baseline: Vulkan on WoA (Qualcomm Adreno)
-		# is unverified and out of scope for the first release (plans/windows-arm-support/
-		# app_spec.txt), so no ggml-vulkan.lib is built or packaged here and
-		# ggml-rs-sys/build.rs links it on x86_64 Windows only. OpenMP is off too: the
-		# OpenMP libs leave __kmpc_/omp_ symbols that nothing provides at vibe-server
-		# link time, and the shipping sidecar must not depend on a libomp runtime DLL.
-		flags="$flags -DGGML_VULKAN=OFF -DGGML_OPENMP=OFF"
+		# Adreno uses OpenCL; Vulkan and Hexagon stay off. Patch 0007 opens OpenCL.dll
+		# at runtime, so no vendor import library is needed. Patch 0008 selects the
+		# integer-dot Q8 path on X1E, avoiding the E031.50 noshuffle corruption.
+		# OpenMP stays off because its libs leave __kmpc_/omp_ symbols that nothing
+		# provides at vibe-server link time.
+		opencl_include=$ROOT/target/opencl-headers-6fe718c
+		if ! exists $opencl_include/CL/cl.h {
+			mkdir $ROOT/target
+			download https://github.com/KhronosGroup/OpenCL-Headers/archive/6fe718c31a45fe25151362a72ef041c3a1047cbd.tar.gz $ROOT/target/opencl-headers.tar.gz --sha256 77b6bc606fe0c2b25ef0dd4c400ed508c12fda82dd4420eba3f9e00ce64206c4 --timeout 120
+			remove $opencl_include
+			mkdir $opencl_include
+			extract $ROOT/target/opencl-headers.tar.gz $opencl_include --strip 1
+			remove $ROOT/target/opencl-headers.tar.gz
+		}
+		flags="$flags -DGGML_VULKAN=OFF -DGGML_HEXAGON=OFF -DGGML_OPENMP=OFF -DGGML_OPENCL=ON -DGGML_OPENCL_EMBED_KERNELS=ON -DGGML_OPENCL_USE_ADRENO_KERNELS=ON -DGGML_OPENCL_TARGET_VERSION=300 -DOpenCL_INCLUDE_DIR=$opencl_include"
 	} else {
 		# The loader is opened at runtime (libs/patches/0003), so nothing links against it.
 		flags="$flags -DGGML_VULKAN=ON -DGGML_VULKAN_DYNAMIC_LOADER=ON"
@@ -210,18 +219,17 @@ task build-libs {
 	remove $pkg
 	mkdir $pkg/lib $pkg/include
 	if $OS == windows && $flavor == msvc && $ARCH == arm64 {
-		# One generic ARM64 CPU lib: NEON is the AArch64 baseline, so there are no
-		# AVX-style variants to build (unlike x86_64's hsw/x64/sse below), and
-		# ggml-rs-sys/build.rs links plain ggml-cpu on non-x86_64. No ggml-vulkan.lib:
-		# Vulkan is off on WoA (see the flags above).
+		# One generic ARM64 CPU lib plus OpenCL for Adreno; NEON is the AArch64 baseline,
+		# so there are no AVX-style variants. No ggml-vulkan.lib: Vulkan is off on WoA.
 		stage-lib $build $pkg ggml.lib ggml.lib
 		stage-lib $build $pkg ggml-base.lib ggml-base.lib
 		stage-lib $build $pkg ggml-cpu.lib ggml-cpu.lib
+		stage-lib $build $pkg ggml-opencl.lib ggml-opencl.lib
 		# A wrong-target build still links static libraries successfully. Reject it here,
 		# before upload, instead of leaving the failure to the downstream server link.
 		readobj=llvm-readobj
 		if ! which llvm-readobj { readobj="C:/Program Files/LLVM/bin/llvm-readobj.exe" }
-		for lib in ggml.lib ggml-base.lib ggml-cpu.lib {
+		for lib in ggml.lib ggml-base.lib ggml-cpu.lib ggml-opencl.lib {
 			headers=$("$readobj" --file-headers "$pkg/lib/$lib")
 			if !($headers contains "IMAGE_FILE_MACHINE_ARM64") { fail "$lib is not ARM64; check the clang-cl target" }
 		}

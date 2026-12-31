@@ -48,8 +48,7 @@ pub enum GgufModel {
     Cohere,
 }
 
-/// Whether the file starts with the GGUF magic. Whisper models use the older
-/// GGML container and are handled by whisper.cpp instead.
+/// Whether the file starts with GGUF magic; older Whisper GGML containers use whisper.cpp.
 pub fn is_gguf(path: &str) -> bool {
     use std::io::Read;
 
@@ -119,8 +118,7 @@ impl Engine {
         !matches!(self, Self::Whisper(_))
     }
 
-    /// Whether the model runs on a GPU backend, which decides what a backend
-    /// failure is called (`failure::failure_code`).
+    /// Whether the model uses a GPU, which selects the backend failure code.
     pub fn on_gpu(&self) -> bool {
         match self {
             Self::Whisper(context) => context.on_gpu(),
@@ -131,14 +129,16 @@ impl Engine {
         }
     }
 
-    /// `options.no_gpu` keeps every engine on the CPU.
-    pub fn load(path: &str, options: ContextOptions) -> anyhow::Result<Self> {
-        // A GGUF file is never a whisper model, so report why the GGUF
-        // engines rejected it instead of handing it to whisper.cpp.
+    /// Applies `options.no_gpu` and the shared Windows-on-ARM CPU policy.
+    pub fn load(path: &str, mut options: ContextOptions) -> anyhow::Result<Self> {
+        // Report GGUF engine errors instead of handing a GGUF file to whisper.cpp.
         if !path.ends_with(".gguf") && !is_gguf(path) {
+            options.no_gpu = crate::runtime_policy::no_gpu(options.no_gpu, false);
             return Ok(Self::Whisper(whisper_rs::Context::new(path, options)?));
         }
-        Ok(match probe_gguf(path)?.0 {
+        let model = probe_gguf(path)?.0;
+        options.no_gpu = crate::runtime_policy::no_gpu(options.no_gpu, model == GgufModel::Cohere);
+        Ok(match model {
             GgufModel::Nemotron => Self::Nemotron {
                 model: Box::new(nemotron_rs::Model::load_with(path, !options.no_gpu)?),
                 vad: None,
@@ -152,7 +152,7 @@ impl Engine {
                 vad: None,
             },
             GgufModel::Cohere => Self::Cohere {
-                model: Box::new(cohere_rs::Model::load_with(path, !options.no_gpu)?),
+                model: Box::new(cohere_rs::Model::load_with(path, !options.no_gpu, options.gpu_device)?),
                 vad: None,
             },
         })

@@ -310,7 +310,15 @@ export const serverHandlers: CommandHandlerMap = {
 	},
 
 	// `localStorage['mock-gpu'] = 'none'` is an Intel Mac: the engine lists no device.
-	get_gpu_devices: () => (knob('mock-gpu') === 'none' ? [] : [{ index: 0, name: 'Mock GPU (Apple M-series)', description: 'mock', type: 'integrated' }]),
+	// `= 'adreno'` is a Windows on ARM OpenCL device at the raw index the server reports.
+	get_gpu_devices: () => {
+		const gpu = knob('mock-gpu')
+		if (gpu === 'none') return []
+		if (gpu === 'adreno') {
+			return [{ index: 0, name: 'GPUOpenCL', description: 'Qualcomm(R) Adreno(TM) X1-85 GPU', type: 'gpu' }]
+		}
+		return [{ index: 0, name: 'Mock GPU (Apple M-series)', description: 'mock', type: 'integrated' }]
+	},
 
 	// `localStorage['mock-engine'] = 'missing'` shows the "engine is missing" dialog at launch.
 	engine_status: () => ({ present: knob('mock-engine') !== 'missing', dir: '/mock/app', ffmpegPresent: true }),

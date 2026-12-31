@@ -229,8 +229,8 @@ pub struct Model {
     pub(crate) tokenizer: Tokenizer,
     pub(crate) device: Option<DeviceWeights>,
     pub(crate) mel: MelFrontend,
-    /// CPU backend hosting the weights and the decoder when nothing was uploaded;
-    /// null when the device weights own it instead.
+    /// CPU backend hosting mapped weights and the decoder when nothing was
+    /// uploaded or OpenCL keeps the decoder on CPU; null otherwise.
     pub(crate) cpu_backend: sys::ggml_backend_t,
     /// Built at load time, replaced by `None` only while the model is built.
     pub(crate) decoder: Mutex<Option<Decoder>>,
@@ -241,6 +241,8 @@ pub(crate) struct DeviceWeights {
     pub(crate) ctx: *mut sys::ggml_context,
     pub(crate) buffer: sys::ggml_backend_buffer_t,
     pub(crate) backend: sys::ggml_backend_t,
+    /// Registry name gates the OpenCL hybrid; it is not the device name.
+    pub(crate) registry_name: String,
 }
 
 impl Drop for DeviceWeights {
@@ -255,9 +257,9 @@ impl Drop for DeviceWeights {
 
 impl Drop for Model {
     fn drop(&mut self) {
-        // The decoder's scheduler and the device buffer both reference a backend
-        // and the weights, so they go before those: taking the fields out drops
-        // them here rather than after this body.
+        // The decoder's scheduler and caches reference their backend and weights,
+        // so drop it before either weight context or backend. Taking the fields
+        // out here also fixes their drop order relative to the mapped file.
         let _ = self.decoder.get_mut().unwrap_or_else(|error| error.into_inner()).take();
         let _ = self.device.take();
         unsafe {
@@ -281,7 +283,7 @@ impl Model {
         &self.tokenizer
     }
 
-    /// Whether the weights and the graphs run on a GPU backend.
+    /// Whether the encoder and heads run on a GPU; OpenCL may keep the decoder on CPU.
     pub fn on_gpu(&self) -> bool {
         self.device.is_some()
     }
@@ -467,8 +469,8 @@ impl Model {
         }
     }
 
-    /// A weight as the graphs read it: on the device when the model was
-    /// uploaded, otherwise in the mapped file.
+    /// An encoder/head weight: on the device when uploaded, otherwise mapped.
+    /// The OpenCL hybrid decoder resolves its mapped weights directly at load.
     pub(crate) fn tensor(&self, name: &str) -> Option<*mut sys::ggml_tensor> {
         match &self.device {
             Some(device) => lookup_tensor(device.ctx, name),
@@ -482,14 +484,6 @@ impl Model {
 
     pub(crate) fn require(&self, name: &str) -> Result<*mut sys::ggml_tensor> {
         self.tensor(name).ok_or_else(|| Error::MissingTensor(name.to_owned()))
-    }
-
-    /// The backend hosting the weights: the decoder allocates its caches on it.
-    pub(crate) fn backend(&self) -> sys::ggml_backend_t {
-        match &self.device {
-            Some(device) => device.backend,
-            None => self.cpu_backend,
-        }
     }
 
     /// A runtime for the encoder graph: the device with a CPU fallback, or the

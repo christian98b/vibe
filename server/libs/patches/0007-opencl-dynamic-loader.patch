@@ -1,0 +1,648 @@
+opencl: load the OpenCL loader at runtime instead of linking it
+
+ggml-opencl called every cl* entry point through the OpenCL import library,
+so a binary built with the backend could not start on a machine without an
+OpenCL driver (missing OpenCL.dll on Windows, libOpenCL.so elsewhere), and
+one missing export broke the whole binary at load time. Resolve the 34 entry
+points the backend actually calls through a lazy GetProcAddress/dlsym
+dispatch table (src/ggml-opencl/ggml-opencl-dl.h, built on the existing
+libdl.h helpers); the macros at the bottom of that header redirect every call
+site, so no OpenCL.lib, import library or delay-load is involved. Without
+the loader, or with any required export missing, ggml_opencl_probe_devices
+registers zero devices before any cl* call is reached; GGML_OPENCL_DLL
+overrides the loader file name/path for the missing-DLL and fake-DLL tests.
+Probe-path CL_CHECK/GGML_ASSERT/exit(1) in ggml_opencl_probe_devices,
+ggml_opencl_is_device_supported, get_opencl_platform_version and
+get_opencl_c_version become controlled empty returns, and the unchecked
+CL_DEVICE_EXTENSIONS size/alloca query becomes a checked, size-capped
+std::string query, so missing, broken or old ICDs can no longer abort
+startup. Enumeration clamps reported platform/device counts and selects the
+first nonempty platform when no GPU-type default exists. CMake finds the
+headers only (find_path for CL/cl.h or OpenCL/cl.h,
+honoring a command-line OpenCL_INCLUDE_DIR) and links nothing but
+${CMAKE_DL_LIBS}; embedded kernels are unchanged.
+The add/mul/div/sub broadcast-row guards also require contiguous src0, matching
+the assertion already present in each selected branch. This keeps non-contiguous
+inputs on the generic path instead of entering a kernel that requires contiguous
+src0; it is a host-side kernel-selection fix, not a loader change.
+
+diff --git a/src/ggml-opencl/CMakeLists.txt b/src/ggml-opencl/CMakeLists.txt
+index 1f62ce1..96724ca 100644
+--- a/src/ggml-opencl/CMakeLists.txt
++++ b/src/ggml-opencl/CMakeLists.txt
+@@ -1,15 +1,24 @@
+-find_package(OpenCL REQUIRED)
+ find_package(Python3 REQUIRED)
+ 
++# Headers only: the OpenCL loader (OpenCL.dll / libOpenCL.so) is opened at
++# runtime through ggml-opencl-dl.h, so no OpenCL import library is linked and
++# the binary still starts on machines without an OpenCL driver. An
++# OpenCL_INCLUDE_DIR passed on the command line wins over the search below.
++find_path(OpenCL_INCLUDE_DIR NAMES CL/cl.h OpenCL/cl.h)
++if (NOT OpenCL_INCLUDE_DIR)
++    message(FATAL_ERROR "OpenCL headers not found: set OpenCL_INCLUDE_DIR to a directory containing CL/cl.h or OpenCL/cl.h")
++endif ()
++
+ set(TARGET_NAME ggml-opencl)
+ 
+ ggml_add_backend_library(${TARGET_NAME}
+                          ggml-opencl.cpp
+                          cl-program-cache.cpp
+                          cl-program-cache.h
++                         ggml-opencl-dl.h
+                          ../../include/ggml-opencl.h)
+-target_link_libraries(${TARGET_NAME} PRIVATE ${OpenCL_LIBRARIES})
+-target_include_directories(${TARGET_NAME} PRIVATE ${OpenCL_INCLUDE_DIRS})
++target_include_directories(${TARGET_NAME} PRIVATE ${OpenCL_INCLUDE_DIR})
++target_link_libraries(${TARGET_NAME} PRIVATE ${CMAKE_DL_LIBS})
+ 
+ if (GGML_OPENCL_PROFILING)
+     message(STATUS "OpenCL profiling enabled (increases CPU overhead)")
+diff --git a/src/ggml-opencl/cl-program-cache.cpp b/src/ggml-opencl/cl-program-cache.cpp
+index 1a4a281..a07163e 100644
+--- a/src/ggml-opencl/cl-program-cache.cpp
++++ b/src/ggml-opencl/cl-program-cache.cpp
+@@ -5,6 +5,10 @@
+ 
+ #include "cl-program-cache.h"
+ 
++// Redirects the cl* calls below to the runtime dispatch table (see
++// ggml-opencl-dl.h); must come after the CL/cl.h include above.
++#include "ggml-opencl-dl.h"
++
+ #include "ggml-impl.h"  // GGML_LOG_INFO / WARN
+ 
+ #include <cstdint>
+diff --git a/src/ggml-opencl/ggml-opencl-dl.h b/src/ggml-opencl/ggml-opencl-dl.h
+new file mode 100644
+index 0000000..f151e00
+--- /dev/null
++++ b/src/ggml-opencl/ggml-opencl-dl.h
+@@ -0,0 +1,200 @@
++// Runtime dispatcher for the OpenCL ICD loader (OpenCL.dll on Windows,
++// libOpenCL.so elsewhere).
++//
++// The backend is built against the OpenCL headers only; no OpenCL import
++// library is linked. Every cl* entry point called by ggml-opencl.cpp and
++// cl-program-cache.cpp is resolved lazily through the table below on first
++// use, with the LoadLibrary/GetProcAddress helpers from libdl.h. When the
++// loader library is missing or any required export is absent,
++// ggml_opencl_dl_available() is false: ggml_opencl_probe_devices() then
++// registers zero devices and no cl* call is ever reached.
++//
++// GGML_OPENCL_DLL overrides the loader file name/path (used by the
++// missing-DLL and fake-DLL tests); otherwise platform defaults are tried.
++//
++// Call sites keep their plain cl*() spelling: the macros at the bottom of
++// this header redirect them to the table. They are only valid once
++// ggml_opencl_dl_available() returned true, which the probe path enforces
++// before any device (and thus any cl* call) exists.
++
++#pragma once
++
++#include "libdl.h"
++
++#include <CL/cl.h>
++
++#include <cstdlib>
++#include <string>
++
++// Every OpenCL entry point this backend actually calls, as X(name). Keep in
++// sync with the call sites in ggml-opencl.cpp and cl-program-cache.cpp: a
++// call whose name is missing here fails to link, which is the desired loud
++// error. Commented-out code does not count; clGetKernelSubGroupInfo appears
++// only in a disabled block and is deliberately not required, so older ICD
++// loaders are not rejected for an export nothing calls.
++#define GGML_OPENCL_DL_SYMBOLS(X) \
++    X(clBuildProgram) \
++    X(clCreateBuffer) \
++    X(clCreateCommandQueue) \
++    X(clCreateContext) \
++    X(clCreateImage) \
++    X(clCreateKernel) \
++    X(clCreateProgramWithBinary) \
++    X(clCreateProgramWithSource) \
++    X(clCreateSubBuffer) \
++    X(clEnqueueBarrierWithWaitList) \
++    X(clEnqueueCopyBuffer) \
++    X(clEnqueueFillBuffer) \
++    X(clEnqueueMarkerWithWaitList) \
++    X(clEnqueueNDRangeKernel) \
++    X(clEnqueueReadBuffer) \
++    X(clEnqueueWriteBuffer) \
++    X(clFinish) \
++    X(clFlush) \
++    X(clGetDeviceIDs) \
++    X(clGetDeviceInfo) \
++    X(clGetEventProfilingInfo) \
++    X(clGetKernelInfo) \
++    X(clGetKernelWorkGroupInfo) \
++    X(clGetPlatformIDs) \
++    X(clGetPlatformInfo) \
++    X(clGetProgramBuildInfo) \
++    X(clGetProgramInfo) \
++    X(clReleaseEvent) \
++    X(clReleaseKernel) \
++    X(clReleaseMemObject) \
++    X(clReleaseProgram) \
++    X(clSetKernelArg) \
++    X(clWaitForEvents)
++
++// clCreateBufferWithProperties is only called under
++// GGML_OPENCL_TARGET_VERSION >= 300 (see ggml-opencl.cpp); the pinned
++// Khronos headers declare it under the same condition (CL_VERSION_3_0), so
++// it joins the table under exactly that gate.
++#if GGML_OPENCL_TARGET_VERSION >= 300
++#define GGML_OPENCL_DL_SYMBOLS_300(X) X(clCreateBufferWithProperties)
++#else
++#define GGML_OPENCL_DL_SYMBOLS_300(X)
++#endif
++
++struct ggml_opencl_dl_table {
++#define X(name) decltype(&name) pfn_##name;
++    GGML_OPENCL_DL_SYMBOLS(X)
++    GGML_OPENCL_DL_SYMBOLS_300(X)
++#undef X
++};
++
++struct ggml_opencl_dl_state {
++    dl_handle          * lib       = nullptr;
++    ggml_opencl_dl_table table     = {};
++    bool                 available = false;
++    // Empty when available; otherwise why the loader was rejected.
++    std::string          error;
++};
++
++inline ggml_opencl_dl_state ggml_opencl_dl_load() {
++    ggml_opencl_dl_state st;
++
++    // GGML_OPENCL_DLL overrides the loader file name/path (missing-DLL and
++    // fake-DLL tests); otherwise platform defaults are tried in order.
++    const char * override = std::getenv("GGML_OPENCL_DLL");
++    if (override != nullptr && *override != '\0') {
++        st.lib = dl_load_library(fs::u8path(override));
++        if (st.lib == nullptr) {
++            st.error = std::string("OpenCL loader '") + override + "' not found";
++            return st;
++        }
++    } else {
++        static const char * const candidates[] = {
++#ifdef _WIN32
++            "OpenCL.dll",
++#elif defined(__APPLE__)
++            "/System/Library/Frameworks/OpenCL.framework/OpenCL",
++            "libOpenCL.dylib",
++#else
++            "libOpenCL.so.1",
++            "libOpenCL.so",
++#endif
++        };
++        for (const char * name : candidates) {
++            st.lib = dl_load_library(fs::u8path(name));
++            if (st.lib != nullptr) {
++                break;
++            }
++        }
++        if (st.lib == nullptr) {
++            st.error = "OpenCL loader library not found";
++            return st;
++        }
++    }
++
++    // Resolve every required export before any call is allowed through.
++    bool ok = true;
++#define X(name) \
++    st.table.pfn_##name = (decltype(&name)) dl_get_sym(st.lib, #name); \
++    if (st.table.pfn_##name == nullptr) { \
++        if (ok) { \
++            st.error = std::string("OpenCL loader misses required export '") + #name + "'"; \
++        } \
++        ok = false; \
++    }
++    GGML_OPENCL_DL_SYMBOLS(X)
++    GGML_OPENCL_DL_SYMBOLS_300(X)
++#undef X
++
++    st.available = ok;
++    return st;
++}
++
++// Lazy and thread-safe (function-local static): the loader is opened and all
++// symbols resolved exactly once per process, on first use.
++inline const ggml_opencl_dl_state & ggml_opencl_dl() {
++    static const ggml_opencl_dl_state state = ggml_opencl_dl_load();
++    return state;
++}
++
++inline bool ggml_opencl_dl_available() {
++    return ggml_opencl_dl().available;
++}
++
++// Redirect every call site to the dispatch table. These must stay below the
++// table definition so the member declarations above see the real cl* names.
++#define clBuildProgram               (ggml_opencl_dl().table.pfn_clBuildProgram)
++#define clCreateBuffer               (ggml_opencl_dl().table.pfn_clCreateBuffer)
++#if GGML_OPENCL_TARGET_VERSION >= 300
++#define clCreateBufferWithProperties (ggml_opencl_dl().table.pfn_clCreateBufferWithProperties)
++#endif
++#define clCreateCommandQueue         (ggml_opencl_dl().table.pfn_clCreateCommandQueue)
++#define clCreateContext              (ggml_opencl_dl().table.pfn_clCreateContext)
++#define clCreateImage                (ggml_opencl_dl().table.pfn_clCreateImage)
++#define clCreateKernel               (ggml_opencl_dl().table.pfn_clCreateKernel)
++#define clCreateProgramWithBinary    (ggml_opencl_dl().table.pfn_clCreateProgramWithBinary)
++#define clCreateProgramWithSource    (ggml_opencl_dl().table.pfn_clCreateProgramWithSource)
++#define clCreateSubBuffer            (ggml_opencl_dl().table.pfn_clCreateSubBuffer)
++#define clEnqueueBarrierWithWaitList (ggml_opencl_dl().table.pfn_clEnqueueBarrierWithWaitList)
++#define clEnqueueCopyBuffer          (ggml_opencl_dl().table.pfn_clEnqueueCopyBuffer)
++#define clEnqueueFillBuffer          (ggml_opencl_dl().table.pfn_clEnqueueFillBuffer)
++#define clEnqueueMarkerWithWaitList  (ggml_opencl_dl().table.pfn_clEnqueueMarkerWithWaitList)
++#define clEnqueueNDRangeKernel       (ggml_opencl_dl().table.pfn_clEnqueueNDRangeKernel)
++#define clEnqueueReadBuffer          (ggml_opencl_dl().table.pfn_clEnqueueReadBuffer)
++#define clEnqueueWriteBuffer         (ggml_opencl_dl().table.pfn_clEnqueueWriteBuffer)
++#define clFinish                     (ggml_opencl_dl().table.pfn_clFinish)
++#define clFlush                      (ggml_opencl_dl().table.pfn_clFlush)
++#define clGetDeviceIDs               (ggml_opencl_dl().table.pfn_clGetDeviceIDs)
++#define clGetDeviceInfo              (ggml_opencl_dl().table.pfn_clGetDeviceInfo)
++#define clGetEventProfilingInfo      (ggml_opencl_dl().table.pfn_clGetEventProfilingInfo)
++#define clGetKernelInfo              (ggml_opencl_dl().table.pfn_clGetKernelInfo)
++#define clGetKernelWorkGroupInfo     (ggml_opencl_dl().table.pfn_clGetKernelWorkGroupInfo)
++#define clGetPlatformIDs             (ggml_opencl_dl().table.pfn_clGetPlatformIDs)
++#define clGetPlatformInfo            (ggml_opencl_dl().table.pfn_clGetPlatformInfo)
++#define clGetProgramBuildInfo        (ggml_opencl_dl().table.pfn_clGetProgramBuildInfo)
++#define clGetProgramInfo             (ggml_opencl_dl().table.pfn_clGetProgramInfo)
++#define clReleaseEvent               (ggml_opencl_dl().table.pfn_clReleaseEvent)
++#define clReleaseKernel              (ggml_opencl_dl().table.pfn_clReleaseKernel)
++#define clReleaseMemObject           (ggml_opencl_dl().table.pfn_clReleaseMemObject)
++#define clReleaseProgram             (ggml_opencl_dl().table.pfn_clReleaseProgram)
++#define clSetKernelArg               (ggml_opencl_dl().table.pfn_clSetKernelArg)
++#define clWaitForEvents              (ggml_opencl_dl().table.pfn_clWaitForEvents)
++
++#undef GGML_OPENCL_DL_SYMBOLS
++#undef GGML_OPENCL_DL_SYMBOLS_300
+diff --git a/src/ggml-opencl/ggml-opencl.cpp b/src/ggml-opencl/ggml-opencl.cpp
+index 64f3325..c25db83 100644
+--- a/src/ggml-opencl/ggml-opencl.cpp
++++ b/src/ggml-opencl/ggml-opencl.cpp
+@@ -33,6 +33,10 @@ typedef const void * (*get_adreno_bin_kernel_func_t)(
+ 
+ #include <CL/cl.h>
+ 
++// Runtime dispatch table for every cl* call below; opens OpenCL.dll (or
++// libOpenCL.so) lazily via GetProcAddress/dlsym, no import library linked.
++#include "ggml-opencl-dl.h"
++
+ #include <inttypes.h>
+ #include <string.h>
+ 
+@@ -189,10 +193,16 @@ static ggml_cl_version parse_cl_version(std::string_view str) {
+ 
+ // Returns OpenCL platform's version. On an error returns ggml_cl_version with all zeroes.
+ static ggml_cl_version get_opencl_platform_version(cl_platform_id platform) {
+-    size_t param_size;
+-    CL_CHECK(clGetPlatformInfo(platform, CL_PLATFORM_VERSION, 0, nullptr, &param_size));
++    size_t param_size = 0;
++    // No CL_CHECK here: this runs on the probe path, so a broken ICD must
++    // yield the documented all-zeroes version instead of aborting.
++    if (clGetPlatformInfo(platform, CL_PLATFORM_VERSION, 0, nullptr, &param_size) != CL_SUCCESS || param_size == 0) {
++        return {};
++    }
+     std::unique_ptr<char[]> param_storage(new char[param_size]);
+-    CL_CHECK(clGetPlatformInfo(platform, CL_PLATFORM_VERSION, param_size, param_storage.get(), nullptr));
++    if (clGetPlatformInfo(platform, CL_PLATFORM_VERSION, param_size, param_storage.get(), nullptr) != CL_SUCCESS) {
++        return {};
++    }
+ 
+     auto              param_value    = std::string_view(param_storage.get(), param_size);
+     const std::string version_prefix = "OpenCL ";  // Suffix: "XX.YY <platform-specific-info>"
+@@ -205,17 +215,23 @@ static ggml_cl_version get_opencl_platform_version(cl_platform_id platform) {
+ 
+ // Return a version to use in OpenCL C compilation. On an error returns ggml_cl_version with all zeroes.
+ static ggml_cl_version get_opencl_c_version(ggml_cl_version platform_version, cl_device_id device) {
+-    size_t param_size;
++    size_t param_size = 0;
+ 
+ #if CL_TARGET_OPENCL_VERSION >= 300
+     if (platform_version.major >= 3) {
+-        CL_CHECK(clGetDeviceInfo(device, CL_DEVICE_OPENCL_C_ALL_VERSIONS, 0, nullptr, &param_size));
++        // No CL_CHECK here: probe path, a broken ICD must yield the documented
++        // all-zeroes version instead of aborting.
++        if (clGetDeviceInfo(device, CL_DEVICE_OPENCL_C_ALL_VERSIONS, 0, nullptr, &param_size) != CL_SUCCESS) {
++            return {};
++        }
+         if (!param_size) {
+             return {};
+         }
+ 
+         std::unique_ptr<cl_name_version[]> versions(new cl_name_version[param_size]);
+-        CL_CHECK(clGetDeviceInfo(device, CL_DEVICE_OPENCL_C_ALL_VERSIONS, param_size, versions.get(), nullptr));
++        if (clGetDeviceInfo(device, CL_DEVICE_OPENCL_C_ALL_VERSIONS, param_size, versions.get(), nullptr) != CL_SUCCESS) {
++            return {};
++        }
+         unsigned versions_count = param_size / sizeof(cl_name_version);
+ 
+         cl_version version_max = 0;
+@@ -229,13 +245,17 @@ static ggml_cl_version get_opencl_c_version(ggml_cl_version platform_version, cl
+     GGML_UNUSED(platform_version);
+ #endif  // CL_TARGET_OPENCL_VERSION >= 300
+ 
+-    CL_CHECK(clGetDeviceInfo(device, CL_DEVICE_OPENCL_C_VERSION, 0, nullptr, &param_size));
++    if (clGetDeviceInfo(device, CL_DEVICE_OPENCL_C_VERSION, 0, nullptr, &param_size) != CL_SUCCESS) {
++        return {};
++    }
+     if (!param_size) {
+         return {};
+     }
+ 
+     std::unique_ptr<char[]> param_storage(new char[param_size]);
+-    CL_CHECK(clGetDeviceInfo(device, CL_DEVICE_OPENCL_C_VERSION, param_size, param_storage.get(), nullptr));
++    if (clGetDeviceInfo(device, CL_DEVICE_OPENCL_C_VERSION, param_size, param_storage.get(), nullptr) != CL_SUCCESS) {
++        return {};
++    }
+     auto param_value = std::string_view(param_storage.get(), param_size);
+ 
+     const std::string version_prefix = "OpenCL C ";  // Suffix: "XX.YY <platform-specific-info>"
+@@ -5526,6 +5546,14 @@ extern struct ggml_backend_device_i ggml_backend_opencl_device_i;
+ static std::vector<ggml_backend_device> ggml_opencl_probe_devices(ggml_backend_reg * reg) {
+     std::vector<ggml_backend_device> found_devices;
+ 
++    // Without the loader library, or with any required export missing, no cl*
++    // call may happen: register zero devices and let the caller continue on
++    // another backend instead of aborting.
++    if (!ggml_opencl_dl_available()) {
++        GGML_LOG_WARN("ggml_opencl: %s, no devices registered\n", ggml_opencl_dl().error.c_str());
++        return found_devices;
++    }
++
+ #ifdef GGML_OPENCL_PROFILING
+     GGML_LOG_INFO("ggml_opencl: OpenCL profiling enabled\n");
+ #endif
+@@ -5564,37 +5592,73 @@ static std::vector<ggml_backend_device> ggml_opencl_probe_devices(ggml_backend_r
+         GGML_LOG_ERROR("ggml_opencl: platform IDs not available.\n");
+         return found_devices;
+     }
++    // clGetPlatformIDs reports the actual platform count, which can exceed the
++    // NPLAT entries stored in platform_ids; clamp so the loop below never
++    // indexes past platform_ids[]/platforms[]. Extra platforms are ignored.
++    if (n_platforms > NPLAT) {
++        n_platforms = NPLAT;
++    }
+ 
+     for (unsigned i = 0; i < n_platforms; i++) {
+         struct cl_platform * p = &platforms[i];
+         p->number = i;
+         p->id = platform_ids[i];
+-        CL_CHECK(clGetPlatformInfo(p->id, CL_PLATFORM_NAME, sizeof(p->name), &p->name, NULL));
+-        CL_CHECK(clGetPlatformInfo(p->id, CL_PLATFORM_VENDOR, sizeof(p->vendor), &p->vendor, NULL));
++        p->name[0] = '\0';
++        p->vendor[0] = '\0';
++        p->devices = NULL;
++        p->n_devices = 0;
++        p->default_device = NULL;
++
++        // Probe path: a broken ICD must not abort the process. Platforms that
++        // fail to answer are skipped, device-enumeration failures count as
++        // "no devices", and devices whose info cannot be queried are dropped.
++        if (clGetPlatformInfo(p->id, CL_PLATFORM_NAME, sizeof(p->name), &p->name, NULL) != CL_SUCCESS ||
++            clGetPlatformInfo(p->id, CL_PLATFORM_VENDOR, sizeof(p->vendor), &p->vendor, NULL) != CL_SUCCESS) {
++            GGML_LOG_WARN("ggml_opencl: cannot query platform %u info, skipping it\n", i);
++            continue;
++        }
+ 
+         cl_device_id device_ids[NDEV];
+         cl_int clGetDeviceIDsError = clGetDeviceIDs(p->id, CL_DEVICE_TYPE_ALL, NDEV, device_ids, &p->n_devices);
+         if (clGetDeviceIDsError == CL_DEVICE_NOT_FOUND) {
+             p->n_devices = 0;
+-        } else {
+-            CL_CHECK(clGetDeviceIDsError);
++        } else if (clGetDeviceIDsError != CL_SUCCESS) {
++            GGML_LOG_WARN("ggml_opencl: cannot enumerate devices of platform '%s' (error %d), skipping it\n",
++                p->name, clGetDeviceIDsError);
++            p->n_devices = 0;
++        }
++        // clGetDeviceIDs reports the actual device count, which can exceed the
++        // NDEV entries stored in device_ids; clamp before indexing it.
++        if (p->n_devices > NDEV) {
++            p->n_devices = NDEV;
+         }
+-        p->devices = p->n_devices > 0 ? &devices[n_devices] : NULL;
+-        p->default_device = NULL;
+ 
+-        for (unsigned j = 0; j < p->n_devices; j++) {
+-            struct cl_device * d = &devices[n_devices];
+-            d->number = n_devices++;
++        // Store into the shared devices[] array, which holds NDEV devices in
++        // total; stop storing once it is full so no platform can overflow it.
++        const unsigned first_stored = n_devices;
++        unsigned stored_devices = 0;
++        for (unsigned j = 0; j < p->n_devices && n_devices + stored_devices < NDEV; j++) {
++            struct cl_device * d = &devices[n_devices + stored_devices];
+             d->id = device_ids[j];
+             d->platform = p;
+-            CL_CHECK(clGetDeviceInfo(d->id, CL_DEVICE_NAME, sizeof(d->name), &d->name, NULL));
+-            CL_CHECK(clGetDeviceInfo(d->id, CL_DEVICE_TYPE, sizeof(d->type), &d->type, NULL));
+-            CL_CHECK(clGetDeviceInfo(d->id, CL_DEVICE_VERSION, sizeof(d->version), &d->version, NULL));
++            if (clGetDeviceInfo(d->id, CL_DEVICE_NAME, sizeof(d->name), &d->name, NULL) != CL_SUCCESS ||
++                clGetDeviceInfo(d->id, CL_DEVICE_TYPE, sizeof(d->type), &d->type, NULL) != CL_SUCCESS ||
++                clGetDeviceInfo(d->id, CL_DEVICE_VERSION, sizeof(d->version), &d->version, NULL) != CL_SUCCESS) {
++                GGML_LOG_WARN("ggml_opencl: cannot query device %u of platform '%s', skipping it\n", j, p->name);
++                continue;
++            }
++            d->number = n_devices + stored_devices;
++            stored_devices++;
+ 
+             if (p->default_device == NULL && d->type == CL_DEVICE_TYPE_GPU) {
+                 p->default_device = d;
+             }
+         }
++        // Only devices actually stored above become candidates; p->devices
++        // stays NULL when nothing was stored, never a one-past pointer.
++        p->devices = stored_devices > 0 ? &devices[first_stored] : NULL;
++        p->n_devices = stored_devices;
++        n_devices += stored_devices;
+ 
+         if (default_device == NULL && p->default_device != NULL) {
+             default_device          = p->default_device;
+@@ -5607,6 +5671,17 @@ static std::vector<ggml_backend_device> ggml_opencl_probe_devices(ggml_backend_r
+         return found_devices;
+     }
+ 
++    // No GPU-type default was found. Do not leave selection on an empty or
++    // skipped platform 0 when a later platform stored usable candidates.
++    if (default_device == NULL) {
++        for (unsigned i = 0; i < n_platforms; i++) {
++            if (platforms[i].n_devices > 0) {
++                default_platform_number = i;
++                break;
++            }
++        }
++    }
++
+     char *      user_platform_string = getenv("GGML_OPENCL_PLATFORM");
+     char *      user_device_string   = getenv("GGML_OPENCL_DEVICE");
+     int         user_platform_number = -1;
+@@ -5625,7 +5700,7 @@ static std::vector<ggml_backend_device> ggml_opencl_probe_devices(ggml_backend_r
+         cl_platform* platform = &platforms[user_platform_number];
+         if ((unsigned)user_device_number >= platform->n_devices) {
+             GGML_LOG_ERROR("ggml_opencl: invalid device number %d\n", user_device_number);
+-            exit(1);
++            return found_devices;
+         }
+         default_device      = &platform->devices[user_device_number];
+         candidate_devices   = platform->devices;
+@@ -5643,7 +5718,7 @@ static std::vector<ggml_backend_device> ggml_opencl_probe_devices(ggml_backend_r
+             }
+             if (user_platform_number == -1) {
+                 GGML_LOG_ERROR("ggml_opencl: no platform matching '%s' was found.\n", user_platform_string);
+-                exit(1);
++                return found_devices;
+             }
+         }
+ 
+@@ -5654,7 +5729,7 @@ static std::vector<ggml_backend_device> ggml_opencl_probe_devices(ggml_backend_r
+         default_device                    = p->default_device;
+         if (n_candidate_devices == 0) {
+             GGML_LOG_ERROR("ggml_opencl: selected platform '%s' does not have any devices.\n", p->name);
+-            exit(1);
++            return found_devices;
+         }
+ 
+         if (user_device_number == -1 && user_device_string != NULL && user_device_string[0] != 0) {
+@@ -5667,7 +5742,7 @@ static std::vector<ggml_backend_device> ggml_opencl_probe_devices(ggml_backend_r
+             }
+             if (user_device_number == -1) {
+                 GGML_LOG_ERROR("ggml_opencl: no device matching '%s' was found.\n", user_device_string);
+-                exit(1);
++                return found_devices;
+             }
+         }
+         if (user_device_number != -1) {
+@@ -5676,14 +5751,20 @@ static std::vector<ggml_backend_device> ggml_opencl_probe_devices(ggml_backend_r
+             default_device      = &candidate_devices[0];
+         }
+ 
+-        GGML_ASSERT(n_candidate_devices > 0);
++        if (n_candidate_devices == 0 || candidate_devices == NULL) {
++            GGML_LOG_ERROR("ggml_opencl: no candidate devices left.\n");
++            return found_devices;
++        }
+ 
+         if (default_device == NULL) {
+             default_device = &candidate_devices[0];
+         }
+     }
+ 
+-    GGML_ASSERT(n_candidate_devices != 0 && candidate_devices);
++    if (n_candidate_devices == 0 || candidate_devices == NULL) {
++        GGML_LOG_ERROR("ggml_opencl: no candidate devices left.\n");
++        return found_devices;
++    }
+ 
+     // Put the default device in front.
+     for (unsigned i = 1; i < n_candidate_devices; i++) {
+@@ -5701,12 +5782,17 @@ static std::vector<ggml_backend_device> ggml_opencl_probe_devices(ggml_backend_r
+         device_ids.push_back(dev->id);
+     }
+ 
+-    cl_int                err;
+-    cl_context            shared_context;
++    cl_int                err = CL_SUCCESS;
++    cl_context            shared_context = NULL;
+     cl_context_properties properties[] = { (intptr_t) CL_CONTEXT_PLATFORM, (intptr_t) default_device->platform->id, 0 };
+ 
+-    CL_CHECK(
+-        (shared_context = clCreateContext(properties, device_ids.size(), device_ids.data(), NULL, NULL, &err), err));
++    // A broken or old ICD may refuse context creation; register no devices
++    // instead of aborting the process.
++    shared_context = clCreateContext(properties, device_ids.size(), device_ids.data(), NULL, NULL, &err);
++    if (err != CL_SUCCESS || shared_context == NULL) {
++        GGML_LOG_ERROR("ggml_opencl: clCreateContext failed (error %d), no devices registered\n", err);
++        return found_devices;
++    }
+ 
+     for (auto dev = candidate_devices, dev_end = candidate_devices + n_candidate_devices; dev != dev_end; dev++) {
+         GGML_LOG_INFO("\nggml_opencl: device: '%s (%s)'\n", dev->name, dev->version);
+@@ -5820,12 +5906,16 @@ static void ggml_opencl_print_backend_info(ggml_backend_opencl_device_context *
+ 
+ // check if device should be accepted
+ static bool ggml_opencl_is_device_supported(ggml_backend_dev_t dev) {
+-    GGML_ASSERT(dev);
+-    GGML_ASSERT(dev->context);
++    // Probe path: reject gracefully instead of asserting, a broken ICD must
++    // not abort the process.
++    if (dev == NULL || dev->context == NULL) {
++        return false;
++    }
+ 
+     ggml_backend_opencl_device_context * dev_ctx = (ggml_backend_opencl_device_context *) dev->context;
+-    GGML_ASSERT(dev_ctx->platform);
+-    GGML_ASSERT(dev_ctx->device);
++    if (dev_ctx->platform == NULL || dev_ctx->device == NULL) {
++        return false;
++    }
+ 
+     if (strstr(dev_ctx->device_name.c_str(), "Adreno") ||
+         strstr(dev_ctx->device_name.c_str(), "Qualcomm") ||
+@@ -5862,12 +5952,21 @@ static bool ggml_opencl_is_device_supported(ggml_backend_dev_t dev) {
+     }
+ #endif
+ 
+-    size_t ext_str_size;
+-    clGetDeviceInfo(dev_ctx->device, CL_DEVICE_EXTENSIONS, 0, NULL, &ext_str_size);
+-
+-    char *ext_buffer = (char *)alloca(ext_str_size + 1);
+-    clGetDeviceInfo(dev_ctx->device, CL_DEVICE_EXTENSIONS, ext_str_size, ext_buffer, NULL);
+-    ext_buffer[ext_str_size] = '\0';
++    // Query the extension string with checked calls into a bounded std::string:
++    // the old unchecked size query + alloca let a broken ICD crash the process
++    // with an uninitialized or absurd size.
++    size_t ext_str_size = 0;
++    if (clGetDeviceInfo(dev_ctx->device, CL_DEVICE_EXTENSIONS, 0, NULL, &ext_str_size) != CL_SUCCESS ||
++        ext_str_size == 0 || ext_str_size > (1 << 20)) {
++        GGML_LOG_WARN("ggml_opencl: cannot query device extensions\n");
++        return false;
++    }
++    std::string ext_storage(ext_str_size, '\0');
++    if (clGetDeviceInfo(dev_ctx->device, CL_DEVICE_EXTENSIONS, ext_str_size, &ext_storage[0], NULL) != CL_SUCCESS) {
++        GGML_LOG_WARN("ggml_opencl: cannot query device extensions\n");
++        return false;
++    }
++    const char * ext_buffer = ext_storage.c_str();
+ 
+     // Check if ext_buffer contains cl_khr_fp16
+     bool fp16_support = strstr(ext_buffer, "cl_khr_fp16") != NULL;
+@@ -11962,7 +12061,7 @@ static void ggml_cl_add(ggml_backend_t backend, const ggml_tensor * src0, const
+ 
+     cl_kernel kernel;
+ 
+-    const bool bcast_row = ggml_nelements(src1) == ne10 && ggml_is_contiguous(src1) && ne00 % 4 == 0 && ne10 % 4 == 0;
++    const bool bcast_row = ggml_nelements(src1) == ne10 && ggml_is_contiguous(src0) && ggml_is_contiguous(src1) && ne00 % 4 == 0 && ne10 % 4 == 0;
+ 
+     if (bcast_row) {
+         GGML_ASSERT(ggml_is_contiguous(src0));
+@@ -12214,7 +12313,7 @@ static void ggml_cl_mul(ggml_backend_t backend, const ggml_tensor * src0, const
+     bool bcast_row = false;
+     cl_kernel kernel;
+ 
+-    if (ggml_nelements(src1) == ne10 && ggml_is_contiguous(src1) && ne00 % 4 == 0 && ne10 % 4 == 0) {
++    if (ggml_nelements(src1) == ne10 && ggml_is_contiguous(src0) && ggml_is_contiguous(src1) && ne00 % 4 == 0 && ne10 % 4 == 0) {
+         GGML_ASSERT(ggml_is_contiguous(src0));
+ 
+         // src1 is a row
+@@ -12347,7 +12446,7 @@ static void ggml_cl_div(ggml_backend_t backend, const ggml_tensor * src0, const
+     bool bcast_row = false;
+     cl_kernel kernel;
+ 
+-    if (ggml_nelements(src1) == ne10 && ggml_is_contiguous(src1) && ne00 % 4 == 0 && ne10 % 4 == 0) {
++    if (ggml_nelements(src1) == ne10 && ggml_is_contiguous(src0) && ggml_is_contiguous(src1) && ne00 % 4 == 0 && ne10 % 4 == 0) {
+         GGML_ASSERT(ggml_is_contiguous(src0));
+ 
+         // src1 is a row
+@@ -12468,7 +12567,7 @@ static void ggml_cl_sub(ggml_backend_t backend, const ggml_tensor * src0, const
+     bool bcast_row = false;
+     cl_kernel kernel;
+ 
+-    if (ggml_nelements(src1) == ne10 && ggml_is_contiguous(src1) && ne00 % 4 == 0 && ne10 % 4 == 0) {
++    if (ggml_nelements(src1) == ne10 && ggml_is_contiguous(src0) && ggml_is_contiguous(src1) && ne00 % 4 == 0 && ne10 % 4 == 0) {
+         GGML_ASSERT(ggml_is_contiguous(src0));
+ 
+         // src1 is a row

@@ -59,6 +59,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
+      - name: Install LLVM tools (Windows ARM64)
+        if: runner.arch == 'ARM64'
+        shell: pwsh
+        run: |
+          choco install llvm -y
+          if ($LASTEXITCODE -ne 0) { throw "LLVM installation failed" }
+          "C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
       # No Vulkan SDK: the loader is opened at runtime (libs/patches/0003), so the binary links nothing from it.
       - name: Setup chore
         uses: getchore/setup-chore@v1
@@ -76,6 +83,15 @@ jobs:
             src="${src}.exe"
           fi
           cp "$src" "${{ matrix.binary }}"
+      - name: Check OpenCL runtime imports (Windows ARM64)
+        if: runner.arch == 'ARM64'
+        shell: pwsh
+        run: |
+          $headers = & "C:\Program Files\LLVM\bin\llvm-objdump.exe" -p "${{ matrix.binary }}"
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($headers)) { throw "llvm-objdump failed or produced no output" }
+          if ($headers -match 'DLL Name:\s+OpenCL\.dll') {
+            throw "vibe-server must load OpenCL.dll at runtime, not through a regular or delay import"
+          }
       - name: Package release bundle with ffmpeg
         if: matrix.archive != ''
         shell: bash

@@ -4,7 +4,7 @@
 //!
 //! Inference itself lives in [`crate::model`]; nothing here runs a graph.
 
-use std::ffi::CString;
+use std::ffi::{CStr, CString};
 use std::path::Path;
 use std::ptr;
 use std::sync::Mutex;
@@ -94,8 +94,11 @@ impl Model {
     }
 
     /// Loads the metadata, the tokenizer, the mel tensors and the weights.
-    /// `use_gpu = false` keeps every tensor in the mapped file.
-    pub fn load_with(path: impl AsRef<Path>, use_gpu: bool) -> Result<Self> {
+    /// `use_gpu = false` keeps every tensor in the mapped file. `gpu_device` is
+    /// the raw registry index printed by `vibe-server devices`; negative selects
+    /// the first GPU, then the first IGPU. Raw index == GPU ordinal under the
+    /// current registration order; recheck this when backends change.
+    pub fn load_with(path: impl AsRef<Path>, use_gpu: bool, gpu_device: i32) -> Result<Self> {
         let started = Instant::now();
         let (gguf, weights) = open(path.as_ref(), false)?;
         // Only for a file this engine would run: a foreign container is refused
@@ -108,28 +111,44 @@ impl Model {
                 return Err(error);
             }
         };
-        model.device = unsafe { DeviceWeights::load(model.weights, use_gpu)? };
-        if model.device.is_none() {
+        model.device = unsafe { DeviceWeights::load(model.weights, use_gpu, gpu_device)? };
+        let hybrid = model
+            .device
+            .as_ref()
+            .is_some_and(|device| opencl_hybrid(&device.registry_name));
+        if model.device.is_none() || hybrid {
             model.cpu_backend = crate::runtime::cpu_backend()?;
         }
-        let host = match &model.device {
-            Some(device) => device.ctx,
-            None => model.weights,
+        // OpenCL keeps the encoder and heads on the device, but the decoder uses
+        // the mapped weights and a dedicated CPU backend for weights, caches and graphs.
+        let (host, decoder_backend) = match &model.device {
+            Some(_) if hybrid => (model.weights, model.cpu_backend),
+            Some(device) => (device.ctx, device.backend),
+            None => (model.weights, model.cpu_backend),
         };
-        // The decoder allocates its KV caches on the backend that hosts the
-        // weights and pins its own graphs there, so it is built once per model.
-        let backend = model.backend();
         // The cross cache is allocated once for the longest region the
         // chunker can produce, so regions of different lengths share it.
         let max_frames = max_encoder_frames(&model.info, &model.mel);
-        let decoder = Decoder::new(&model.info.decoder, |name| lookup_tensor(host, name), backend, max_frames)?;
+        let decoder = Decoder::new(
+            &model.info.decoder,
+            |name| lookup_tensor(host, name),
+            decoder_backend,
+            max_frames,
+        )?;
         *model.decoder.get_mut().unwrap_or_else(|error| error.into_inner()) = Some(decoder);
+        let backend_name = model.device.as_ref().map_or("cpu", |device| device.registry_name.as_str());
+        let decoder_backend_name = if hybrid || model.device.is_none() {
+            "cpu"
+        } else {
+            backend_name
+        };
         tracing::debug!(
-            "done elapsed_ms={} variant={} tensors={} backend={}",
+            "done elapsed_ms={} variant={} tensors={} backend={} decoder={}",
             started.elapsed().as_millis(),
             model.info.variant,
             unsafe { sys::gguf_get_n_tensors(gguf) },
-            if model.device.is_some() { "gpu" } else { "cpu" }
+            backend_name,
+            decoder_backend_name
         );
         Ok(model)
     }
@@ -205,21 +224,124 @@ unsafe fn close(gguf: *mut sys::gguf_context, tensors: *mut sys::ggml_context) {
     sys::gguf_free(gguf);
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct DeviceInfo {
+    index: usize,
+    kind: sys::ggml_backend_dev_type,
+    registry_name: String,
+}
+
+fn is_gpu(kind: sys::ggml_backend_dev_type) -> bool {
+    kind == sys::ggml_backend_dev_type_GGML_BACKEND_DEVICE_TYPE_GPU
+        || kind == sys::ggml_backend_dev_type_GGML_BACKEND_DEVICE_TYPE_IGPU
+}
+
+fn opencl_hybrid(registry_name: &str) -> bool {
+    registry_name == "OpenCL"
+}
+
+fn select_device(devices: &[DeviceInfo], index: usize) -> Result<DeviceInfo> {
+    let device = devices
+        .iter()
+        .find(|device| device.index == index)
+        .cloned()
+        .ok_or(Error::Backend("invalid GPU device registry index"))?;
+    if !is_gpu(device.kind) {
+        return Err(Error::Backend("GPU device registry index is not a GPU or IGPU"));
+    }
+    Ok(device)
+}
+
+fn automatic_candidates(devices: &[DeviceInfo]) -> Vec<DeviceInfo> {
+    // Preserve the old init_by_type order: first dedicated GPU, first IGPU, then CPU.
+    [
+        sys::ggml_backend_dev_type_GGML_BACKEND_DEVICE_TYPE_GPU,
+        sys::ggml_backend_dev_type_GGML_BACKEND_DEVICE_TYPE_IGPU,
+    ]
+    .into_iter()
+    .filter_map(|kind| devices.iter().find(|device| device.kind == kind).cloned())
+    .collect()
+}
+
+unsafe fn init_device(selected: &DeviceInfo, pinned: bool) -> Result<Option<sys::ggml_backend_t>> {
+    // The index was checked before dev_get, whose C API asserts on out-of-range
+    // access. Automatic selection skips a device that disappeared or fails init;
+    // an explicitly pinned device must report the error instead.
+    let device = sys::ggml_backend_dev_get(selected.index);
+    if device.is_null() {
+        return if pinned {
+            Err(Error::Backend("invalid GPU device registry index"))
+        } else {
+            Ok(None)
+        };
+    }
+    if !is_gpu(sys::ggml_backend_dev_type(device)) {
+        return if pinned {
+            Err(Error::Backend("GPU device registry index is not a GPU or IGPU"))
+        } else {
+            Ok(None)
+        };
+    }
+    let backend = sys::ggml_backend_dev_init(device, ptr::null());
+    if backend.is_null() {
+        return if pinned {
+            Err(Error::Backend("GPU device init"))
+        } else {
+            Ok(None)
+        };
+    }
+    Ok(Some(backend))
+}
+
+unsafe fn registry_devices() -> Vec<DeviceInfo> {
+    let mut devices = Vec::new();
+    for index in 0..sys::ggml_backend_dev_count() {
+        let device = sys::ggml_backend_dev_get(index);
+        if device.is_null() {
+            continue;
+        }
+        let registry = sys::ggml_backend_dev_backend_reg(device);
+        let name = if registry.is_null() {
+            ptr::null()
+        } else {
+            sys::ggml_backend_reg_name(registry)
+        };
+        let registry_name = if name.is_null() {
+            String::new()
+        } else {
+            CStr::from_ptr(name).to_string_lossy().into_owned()
+        };
+        devices.push(DeviceInfo {
+            index,
+            kind: sys::ggml_backend_dev_type(device),
+            registry_name,
+        });
+    }
+    devices
+}
+
 impl DeviceWeights {
-    pub(crate) unsafe fn load(source: *mut sys::ggml_context, use_gpu: bool) -> Result<Option<Self>> {
+    pub(crate) unsafe fn load(source: *mut sys::ggml_context, use_gpu: bool, gpu_device: i32) -> Result<Option<Self>> {
         if !use_gpu || std::env::var_os("COHERE_CPU").is_some() {
             return Ok(None);
         }
         sys::ggml_backend_load_all();
-        let mut backend = sys::ggml_backend_init_by_type(sys::ggml_backend_dev_type_GGML_BACKEND_DEVICE_TYPE_GPU, ptr::null());
-        if backend.is_null() {
-            // Unified-memory GPUs are classified as IGPU by ggml even though they
-            // provide a Vulkan or CUDA backend.
-            backend = sys::ggml_backend_init_by_type(sys::ggml_backend_dev_type_GGML_BACKEND_DEVICE_TYPE_IGPU, ptr::null());
+        let devices = registry_devices();
+        let candidates = if gpu_device >= 0 {
+            vec![select_device(&devices, gpu_device as usize)?]
+        } else {
+            automatic_candidates(&devices)
+        };
+        let mut initialized = None;
+        for candidate in &candidates {
+            if let Some(backend) = init_device(candidate, gpu_device >= 0)? {
+                initialized = Some((candidate.clone(), backend));
+                break;
+            }
         }
-        if backend.is_null() {
+        let Some((selected, backend)) = initialized else {
             return Ok(None);
-        }
+        };
         let mut count = 0usize;
         let mut tensor = sys::ggml_get_first_tensor(source);
         while !tensor.is_null() {
@@ -260,8 +382,13 @@ impl DeviceWeights {
             sys::ggml_backend_free(backend);
             return Err(Error::Backend("device weight buffer"));
         }
-        tracing::debug!("uploaded_tensors={count} backend=gpu");
-        Ok(Some(Self { ctx, buffer, backend }))
+        tracing::debug!("uploaded_tensors={count} backend={}", selected.registry_name);
+        Ok(Some(Self {
+            ctx,
+            buffer,
+            backend,
+            registry_name: selected.registry_name,
+        }))
     }
 }
 

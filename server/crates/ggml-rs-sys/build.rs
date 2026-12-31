@@ -93,13 +93,13 @@ fn link_platform() {
             }
         }
         Ok("windows") => {
-            // Vulkan ships for x86_64 Windows only: windows-aarch64-msvc is the CPU
-            // baseline (libs.chore build-libs configures it with GGML_VULKAN=OFF and
-            // packages no ggml-vulkan.lib), so aarch64 links no Vulkan lib. When
-            // Vulkan-on-WoA happens, flip this condition and the libs.chore flags
-            // together.
-            if env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("x86_64") {
+            // x86_64 uses Vulkan. Windows ARM64 uses OpenCL for Adreno; patch 0007
+            // opens OpenCL.dll at runtime, so no vendor import library is linked.
+            let arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
+            if arch == "x86_64" {
                 println!("cargo:rustc-link-lib=static=ggml-vulkan");
+            } else if arch == "aarch64" && env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+                println!("cargo:rustc-link-lib=static=ggml-opencl");
             }
             // ggml-cpu reads the CPU brand string from the registry on _WIN32
             // (ggml-cpu.cpp, ggml_backend_cpu_device_context), so every binary linking

@@ -49,11 +49,20 @@ compiles with `clang-cl` (`CC_aarch64_pc_windows_msvc=clang-cl` — `ring` and g
 both refuse MSVC on ARM), the ggml libs build with clang-cl + Kitware's native ARM64
 cmake and `-DGGML_OPENMP=OFF`, and the NSIS installer installs and launches natively.
 Crypto stays on the existing providers (ring + aws-lc-rs via rustls); both compile
-for ARM64 with clang-cl, so no provider switch was needed. Vulkan stays off on WoA
-(CPU baseline — `ggml-rs-sys/build.rs` links ggml-vulkan on x86_64 Windows only and
-libs.chore builds with `GGML_VULKAN=OFF`), and `chore build-libs` produces the
-windows-aarch64-msvc libs locally (clang-cl + Ninja + Kitware's native ARM64 cmake,
-fetched by the task pinned by sha256), verified by a whisper transcription
-bit-identical to the x64 server. The CI recipe also pins clang-cl's target explicitly
-and checks each library's COFF machine before upload, because the runner's LLVM may
-be x64-emulated.
+for ARM64 with clang-cl, so no provider switch was needed. Vulkan stays off on WoA.
+Cohere Transcribe 2 additionally has a selectable Adreno OpenCL hybrid: encoder,
+CTC and boundary-head work can run on the GPU while the decoder, KV caches and
+alignment stay on the CPU. Whisper, Parakeet, Nemotron, Zipformer and diarization
+remain CPU-only there, and the hardware settings are shown only for Cohere.
+`ggml-rs-sys/build.rs` links ggml-vulkan on x86_64 Windows and ggml-opencl on
+Windows ARM64. OpenCL.dll is resolved at runtime, not imported, so a missing driver
+or ICD leaves server startup and CPU transcription working. The existing
+`model.noGpu` and `model.gpuDevice` settings select the path; no config migration is
+involved. Hardware evidence, numerical CPU/GPU differences and the separate release
+gate are tracked in `plans/snapdragon-cohere-gpu/plan.json`.
+
+`chore build-libs` produces the windows-aarch64-msvc libs locally (clang-cl + Ninja
++ Kitware's native ARM64 cmake, fetched by the task pinned by sha256), verified by a
+whisper transcription bit-identical to the x64 server. The CI recipe also pins
+clang-cl's target explicitly and checks each library's COFF machine before upload,
+because the runner's LLVM may be x64-emulated.

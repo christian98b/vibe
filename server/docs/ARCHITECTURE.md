@@ -242,5 +242,12 @@ Verified on a Snapdragon dev device (contract: `plans/windows-arm-support/`):
   `server/fixtures/single.wav` on the ARM64 build is byte-identical to the x64
   server (text and word timestamps), with and without the VAD model.
 - **Links**: `advapi32` on Windows (ggml-cpu reads the CPU brand from the
-  registry); `ggml-vulkan` on x86_64 Windows only — WoA is the CPU baseline
-  (Vulkan on WoA is unverified and out of scope for the first release).
+  registry); `ggml-vulkan` on x86_64 Windows and `ggml-opencl` on Windows ARM64.
+  OpenCL.dll is loaded through a runtime dispatcher, so there is no hard DLL import
+  and a missing driver or ICD falls back to an empty GPU list and CPU inference.
+- **Cohere hybrid on WoA**: encoder, CTC and boundary-head operations may use the
+  Adreno while the decoder, KV caches and alignment use mapped weights on the CPU.
+  Other engines and diarization are forced to CPU, and the desktop exposes the
+  existing hardware controls only for Cohere. `model.noGpu` and `model.gpuDevice`
+  are reused unchanged. Current hardware measurements, numerical CPU/GPU
+  differences and the release gate live in `plans/snapdragon-cohere-gpu/plan.json`.
