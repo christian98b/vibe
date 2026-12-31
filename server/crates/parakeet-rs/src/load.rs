@@ -233,12 +233,8 @@ impl DeviceWeights {
         if backend.is_null() {
             return Ok(None);
         }
-        let mut count = 0usize;
-        let mut tensor = sys::ggml_get_first_tensor(source);
-        while !tensor.is_null() {
-            count += 1;
-            tensor = sys::ggml_get_next_tensor(source, tensor);
-        }
+        let sources = sys::ggml_model_tensors(source);
+        let count = sources.len();
         eprintln!("[parakeet][load] uploading_tensors={} backend=gpu", count);
         let ctx = sys::ggml_init(sys::ggml_init_params {
             mem_size: sys::ggml_tensor_overhead() * (count + 32),
@@ -249,11 +245,9 @@ impl DeviceWeights {
             sys::ggml_backend_free(backend);
             return Err(Error::Ggml("device weight context"));
         }
-        tensor = sys::ggml_get_first_tensor(source);
-        while !tensor.is_null() {
+        for &tensor in &sources {
             let copy = sys::ggml_dup_tensor(ctx, tensor);
             sys::ggml_set_name(copy, sys::ggml_get_name(tensor));
-            tensor = sys::ggml_get_next_tensor(source, tensor);
         }
         let buffer = sys::ggml_backend_alloc_ctx_tensors(ctx, backend);
         if buffer.is_null() {
@@ -261,8 +255,7 @@ impl DeviceWeights {
             sys::ggml_backend_free(backend);
             return Err(Error::Backend("device weight buffer"));
         }
-        let mut src = sys::ggml_get_first_tensor(source);
-        while !src.is_null() {
+        for &src in &sources {
             let dst = sys::ggml_get_tensor(ctx, sys::ggml_get_name(src));
             if dst.is_null() {
                 sys::ggml_backend_buffer_free(buffer);
@@ -271,7 +264,6 @@ impl DeviceWeights {
                 return Err(Error::Ggml("device weight lookup"));
             }
             sys::ggml_backend_tensor_set(dst, (*src).data, 0, sys::ggml_nbytes(src));
-            src = sys::ggml_get_next_tensor(source, src);
         }
         eprintln!("[parakeet][load] upload_complete tensors={}", count);
         Ok(Some(Self { ctx, buffer, backend }))

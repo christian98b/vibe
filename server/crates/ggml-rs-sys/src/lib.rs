@@ -6,5 +6,8 @@
 
 include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
 
+mod tensors;
+pub use tensors::ggml_model_tensors;
+
 #[cfg(target_arch = "x86_64")]
 mod cpu_variant;

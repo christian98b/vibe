@@ -342,14 +342,9 @@ impl DeviceWeights {
         let Some((selected, backend)) = initialized else {
             return Ok(None);
         };
-        let mut count = 0usize;
-        let mut tensor = sys::ggml_get_first_tensor(source);
-        while !tensor.is_null() {
-            count += 1;
-            tensor = sys::ggml_get_next_tensor(source, tensor);
-        }
+        let sources = sys::ggml_model_tensors(source);
         let ctx = sys::ggml_init(sys::ggml_init_params {
-            mem_size: sys::ggml_tensor_overhead() * (count + 32),
+            mem_size: sys::ggml_tensor_overhead() * (sources.len() + 32),
             mem_buffer: ptr::null_mut(),
             no_alloc: true,
         });
@@ -357,22 +352,21 @@ impl DeviceWeights {
             sys::ggml_backend_free(backend);
             return Err(Error::Ggml("device weight context"));
         }
-        tensor = sys::ggml_get_first_tensor(source);
-        while !tensor.is_null() {
-            let copy = sys::ggml_dup_tensor(ctx, tensor);
-            sys::ggml_set_name(copy, sys::ggml_get_name(tensor));
-            tensor = sys::ggml_get_next_tensor(source, tensor);
+        for &source_tensor in &sources {
+            let copy = sys::ggml_dup_tensor(ctx, source_tensor);
+            sys::ggml_set_name(copy, sys::ggml_get_name(source_tensor));
         }
         let buffer = sys::ggml_backend_alloc_ctx_tensors(ctx, backend);
-        let mut source_tensor = sys::ggml_get_first_tensor(source);
         let mut failed = buffer.is_null();
-        while !failed && !source_tensor.is_null() {
+        for &source_tensor in &sources {
+            if failed {
+                break;
+            }
             let destination = sys::ggml_get_tensor(ctx, sys::ggml_get_name(source_tensor));
             failed = destination.is_null();
             if !failed {
                 sys::ggml_backend_tensor_set(destination, (*source_tensor).data, 0, sys::ggml_nbytes(source_tensor));
             }
-            source_tensor = sys::ggml_get_next_tensor(source, source_tensor);
         }
         if failed {
             if !buffer.is_null() {
@@ -382,7 +376,7 @@ impl DeviceWeights {
             sys::ggml_backend_free(backend);
             return Err(Error::Backend("device weight buffer"));
         }
-        tracing::debug!("uploaded_tensors={count} backend={}", selected.registry_name);
+        tracing::debug!("uploaded_tensors={} backend={}", sources.len(), selected.registry_name);
         Ok(Some(Self {
             ctx,
             buffer,
