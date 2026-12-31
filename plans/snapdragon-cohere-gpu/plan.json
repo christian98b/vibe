@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "snapdragon-cohere-gpu",
   "title": "Cohere Transcribe 2 auf Snapdragon: CPU und Adreno-GPU",
-  "status": "in_progress",
+  "status": "released_with_open_validations",
   "plan_only": false,
   "implementation_authorized": true,
   "release_authorized": true,
@@ -226,7 +226,8 @@
         "x64-cargo-check.txt passes. x64-regression.txt stops at link time on cached-ggml/MSVC STL symbol mismatch; zero x64 tests executed.",
         "A physically clean ARM64 system without OpenCL driver was not available; missing-DLL/ICD tests are simulations on the host.",
         "release_authorized=true for the full minor prerelease. The automatic GPU→IGPU→CPU default is approved; libs r12, server-v0.8.0, and app v3.6.0 are the target tags.",
-        "server-v0.8.0 is published and verified from run 52935688504; app v3.6.0 is still pending. See release_progress for hashes and runtime checks."
+        "server-v0.8.0 and app v3.6.0 are published and verified. See release_progress for runs, hashes, signatures, and runtime checks.",
+        "app v3.6.0 run 52937191876 passed verification, both signed Windows builds, and publication. Evidence and extracted-installer checks are in published-app-v3.6.0/verification.txt."
       ]
     }
   ],
@@ -340,10 +341,11 @@
       "Zentrale Nicht-Cohere- und Diarization-Gates",
       "Cohere-Fehlerklassifikation und benannte Build-/Testpfade",
       "Patch-Reihenfolge explizit sortiert und Broadcast-Guards in 0007 dokumentiert",
-      "ARM64-CI-Job als CPU-Fallback benannt, damit kein Adreno-Nachweis vorgetäuscht wird"
+      "ARM64-CI-Job als CPU-Fallback benannt, damit kein Adreno-Nachweis vorgetäuscht wird",
+      "Natives ARM64-LLVM-Archiv, Out-String-Headerpruefung und Delay-Import-Nachweis mit echtem /DELAYLOAD-Fixture"
     ],
     "decision": "Die rohe Registry-ID bleibt fuer diesen eng begrenzten Scope erhalten; eine globale Umstellung aller Gerätelisten auf Ordinale ist nicht Teil des Plans. Typpruefung und Kommentar zur Register-Reihenfolge sind Pflicht.",
-    "not_checked": "Physisch sauberes ARM64-System ohne Treiber, Transkriptionszeit-Hardwarefault, vollständige lokale x64-Test-Suite und andere OS/GPU-Hardware. Der App-Workflow und eine Channel-Promotion sind noch nicht abgeschlossen. Veröffentlichte ARM64- und x64-Binaries haben die dokumentierten Smoke-Tests bestanden."
+    "not_checked": "Physisch sauberes ARM64-System ohne Treiber, Transkriptionszeit-Hardwarefault, vollständige lokale x64-Test-Suite und andere OS/GPU-Hardware. Stable/Beta-Channel-Promotion wurde nicht freigegeben und nicht durchgeführt."
   },
   "sources": [
     "https://github.com/ggml-org/llama.cpp/blob/master/docs/backend/snapdragon/README.md",
@@ -359,7 +361,7 @@
   ],
   "validation_performed_for_this_plan": {
     "code_and_documentation_review": "done",
-    "independent_review": "done; no Must fix findings; sorted patch order and CI job naming addressed; r12 publication remains a release gate",
+    "independent_review": "done; code and release workflow reviews report no remaining Must fix or Should fix findings, including a real delay-import fixture",
     "builds": "libs r12 and official server builds passed on Windows x64 and ARM64 after committed workflow fixes; local x64 cargo check passed, while the local cached-lib x64 test link remains blocked",
     "hardware_tests": "done on the physical Snapdragon with stated limits; clean-machine and transcription-time fault injection not run",
     "docker_tests": "done in temporary Linux/ARM64 containers; desktop 49 files/362 tests passed",
@@ -372,8 +374,9 @@
     "default_decision": "approved_for_v3.6.0_prerelease: negative/unset GPU IDs select GPU→IGPU→CPU; noGpu forces CPU",
     "productive_code_changed": true,
     "drivers_or_boot_settings_changed": false,
-    "release_published": false,
-    "release_authorization": "full minor prerelease approved on 2026-12-31: libs r12, server-v0.8.0, app v3.6.0; no stable/beta channel promotion"
+    "release_published": true,
+    "release_authorization": "full minor prerelease approved on 2026-12-31: libs r12, server-v0.8.0, app v3.6.0; no stable/beta channel promotion",
+    "release_scope": "libs r12, server-v0.8.0, and app v3.6.0 artifacts are published as prereleases; AC-04, AC-07, and AC-09 remain open and top-level completed stays false"
   },
   "completed": false,
   "release_progress": {
@@ -408,7 +411,20 @@
     },
     "app": {
       "version": "3.6.0",
-      "status": "pending"
+      "run": "https://github.com/christian98b/vibe/actions/runs/52937191876",
+      "status": "published prerelease and verified",
+      "request_tag": "release-v3.6.0",
+      "request_commit": "e1577b1a0350f03929b8ce72d32247d862959fc7",
+      "release_tag": "v3.6.0",
+      "release_commit": "5c1fabde6a1c0791eb315aa1c4b2286905c23c8a",
+      "evidence": "plans/snapdragon-cohere-gpu/published-app-v3.6.0/verification.txt",
+      "x64_exe_sha256": "691a8400c52d1db47ad63503b79da0a4eccc9d263c483ab8a7538934e274e07e",
+      "x64_sig_sha256": "8cfaa8745d19963b742db87890dcb15f014b5adaec16af7cf932292d5f228e86",
+      "arm64_exe_sha256": "1f4520466500bb7ab745ee11f74e35ad387f3f6644dc6952a4ed78845697fac5",
+      "arm64_sig_sha256": "72aa0ceac1d8932d6471923186f82d49a0ac0237449245dda6efc0a22ced2dd4",
+      "latest_json_sha256": "382db2f37b51db247efd8db7d87180db7175a3d3ebbf42d10ff7cba67c5bbf90",
+      "verification": "Both Minisign signatures verified with the Tauri pubkey. All four latest.json platform entries match their URLs and signatures. Extracted vibe.exe files have AMD64 and ARM64 headers, and both bundled servers are byte-identical to server-v0.8.0.",
+      "channel": "v3.5.1 remains Latest; no stable or beta channel promotion performed"
     }
   }
 }
