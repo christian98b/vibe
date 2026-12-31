@@ -163,9 +163,10 @@
         "patch-order-check.txt: sorted 0001 through 0008 apply cleanly; the patched ggml-opencl.cpp SHA-256 is unchanged (d103374d445a32d3b7777258ff83086fb09b298d360f5d30a63e3a3d0ad80c82).",
         "final-import-check-all.txt: all 22 inspected ARM64 server/test/example binaries have no OpenCL.dll import.",
         "review-dispatcher-validation.txt: 192 exports inspected, all 34 required dispatcher exports present, 0 missing.",
-        "chore check and workflow YAML parsing pass. GitHub workflow execution and publication of r12 were not run; those remain release gates."
+        "chore check and workflow YAML parsing pass. GitHub workflow execution and publication of r12 were not run; those remain release gates.",
+        "published-r12/verification.txt: workflow 52931072364 passed both jobs; r12 is published with matching GitHub/local SHA-256 digests and correct COFF architectures."
       ],
-      "limits": "Local build and import evidence is complete; CI execution and publishing the r12 bundle are intentionally not claimed."
+      "limits": "libs r12 is published and verified. The later server workflow required native ARM64 libclang and PowerShell header-matching fixes; those fixes are committed on main."
     },
     {
       "id": "phase-2",
@@ -224,7 +225,8 @@
         "Native ARM64 server tests, temporary Docker desktop tests, real Snapdragon E2E, measurements and documentation updates are present.",
         "x64-cargo-check.txt passes. x64-regression.txt stops at link time on cached-ggml/MSVC STL symbol mismatch; zero x64 tests executed.",
         "A physically clean ARM64 system without OpenCL driver was not available; missing-DLL/ICD tests are simulations on the host.",
-        "release_authorized=true for the full minor prerelease. The automatic GPU→IGPU→CPU default is approved; libs r12, server-v0.8.0, and app v3.6.0 are the target tags."
+        "release_authorized=true for the full minor prerelease. The automatic GPU→IGPU→CPU default is approved; libs r12, server-v0.8.0, and app v3.6.0 are the target tags.",
+        "server-v0.8.0 is published and verified from run 52935688504; app v3.6.0 is still pending. See release_progress for hashes and runtime checks."
       ]
     }
   ],
@@ -257,7 +259,7 @@
       "completed": false,
       "criterion": "Ohne OpenCL.dll oder passendes ICD startet vibe-server, devices faellt auf leere GPU-Liste zurueck und CPU-Transkription funktioniert. Die Binary hat keinen harten OpenCL.dll-Import.",
       "proof": "Sauberer ARM64-Test plus dumpbin-/Importpruefung",
-      "evidence": "final-import-check-all.txt proves 22/22 binaries have no hard OpenCL.dll import. final-devices-missing/broken-icd/no-exports/many-icd.txt and final-cpu-fallback-*.txt prove controlled empty registration and CPU transcripts using scratch overrides.",
+      "evidence": "final-import-check-all.txt proves 22/22 binaries have no hard OpenCL.dll import. final-devices-missing/broken-icd/no-exports/many-icd.txt and final-cpu-fallback-*.txt prove controlled empty registration and CPU transcripts using scratch overrides. The published server-v0.8.0 ARM64 binary also passes the missing-DLL transcript check on the Snapdragon.",
       "notes": "Open: the required physically clean ARM64-system-without-driver test was not run. Do not treat the simulated missing-DLL/ICD result as that clean-system proof."
     },
     {
@@ -295,8 +297,8 @@
       "completed": false,
       "criterion": "Bestehende Plattformen und Einstellungen bleiben kompatibel; keine Config-Migration und keine ungepruefte Verhaltensänderung ausserhalb Windows ARM64.",
       "proof": "Vorhandene Test-Suites und Review des finalen Diffs",
-      "evidence": "x64-cargo-check.txt passes; native ARM64 tests, temporary Docker desktop tests, focused desktop Rust tests and final code reviews pass. No config migration or new config keys were introduced.",
-      "notes": "Open: x64-regression.txt failed at link time before running tests because the cached x64 ggml bundle and installed MSVC 14.42 STL imports disagree. Other OS/GPU hardware was not tested; compatibility is not claimed as fully proven."
+      "evidence": "x64-cargo-check.txt passes; native ARM64 tests, temporary Docker desktop tests, focused desktop Rust tests and final code reviews pass. No config migration or new config keys were introduced. The published x64 server binary also transcribes with Vulkan and with forced --no-gpu under Windows emulation.",
+      "notes": "Open: the full local x64 test suite still did not execute because of the cached-lib/MSVC STL mismatch. The official x64 server build succeeded and the published binary passed Vulkan and forced-CPU smoke tests under emulation. Other OS/GPU hardware was not tested; full compatibility is not claimed."
     }
   ],
   "risks": [
@@ -326,7 +328,7 @@
     },
     {
       "risk": "Die lokale libs-Revision 12 ist noch nicht veröffentlicht; ein Server-Tag würde das Bundle nicht finden.",
-      "mitigation": "Vor server-v0.8.0 muss libraries-ggml-v0.22.0-r12 veröffentlicht und verifiziert sein. Der Release läuft als Prerelease; offene Validierungen werden nicht als bestanden dargestellt."
+      "mitigation": "Erledigt: libraries-ggml-v0.22.0-r12 wurde vor server-v0.8.0 veröffentlicht und beide Archive wurden per Hash und COFF-Architektur verifiziert."
     }
   ],
   "review": {
@@ -341,7 +343,7 @@
       "ARM64-CI-Job als CPU-Fallback benannt, damit kein Adreno-Nachweis vorgetäuscht wird"
     ],
     "decision": "Die rohe Registry-ID bleibt fuer diesen eng begrenzten Scope erhalten; eine globale Umstellung aller Gerätelisten auf Ordinale ist nicht Teil des Plans. Typpruefung und Kommentar zur Register-Reihenfolge sind Pflicht.",
-    "not_checked": "Physisch sauberes ARM64-System ohne Treiber, Transkriptionszeit-Hardwarefault, verlinkte x64-Tests und andere OS/GPU-Hardware; GitHub-Workflow-Ausführung und Release-Veröffentlichung. Echte Adreno-Messwerte liegen in den genannten Evidence-Dateien, werden aber nicht auf andere Geräte verallgemeinert."
+    "not_checked": "Physisch sauberes ARM64-System ohne Treiber, Transkriptionszeit-Hardwarefault, vollständige lokale x64-Test-Suite und andere OS/GPU-Hardware. Der App-Workflow und eine Channel-Promotion sind noch nicht abgeschlossen. Veröffentlichte ARM64- und x64-Binaries haben die dokumentierten Smoke-Tests bestanden."
   },
   "sources": [
     "https://github.com/ggml-org/llama.cpp/blob/master/docs/backend/snapdragon/README.md",
@@ -358,10 +360,10 @@
   "validation_performed_for_this_plan": {
     "code_and_documentation_review": "done",
     "independent_review": "done; no Must fix findings; sorted patch order and CI job naming addressed; r12 publication remains a release gate",
-    "builds": "local ARM64 build and import checks done; x64 cargo check passed; x64 linked tests blocked by cached-lib/MSVC STL mismatch",
+    "builds": "libs r12 and official server builds passed on Windows x64 and ARM64 after committed workflow fixes; local x64 cargo check passed, while the local cached-lib x64 test link remains blocked",
     "hardware_tests": "done on the physical Snapdragon with stated limits; clean-machine and transcription-time fault injection not run",
     "docker_tests": "done in temporary Linux/ARM64 containers; desktop 49 files/362 tests passed",
-    "native_tests": "server 220 passed/0 failed/7 ignored; focused desktop Rust 70 passed/0 failed/1 ignored; real diarization gate 1 passed",
+    "native_tests": "server 220 passed/0 failed/7 ignored; focused desktop Rust 70 passed/0 failed/1 ignored; real diarization gate 1 passed; published ARM64 hybrid/missing-DLL and x64 Vulkan/forced-CPU smoke tests passed",
     "numerical_differences": [
       "Earlier Nano multi.wav: CPU “Well, it”/“about that?” versus hybrid “Well it”/“about the?”; reported as a real numerical difference.",
       "Final 2B long58.wav: only punctuation “the?” versus “the...”; identical word sequence, 197 words and three segments in the final measurement pair.",
@@ -373,5 +375,40 @@
     "release_published": false,
     "release_authorization": "full minor prerelease approved on 2026-12-31: libs r12, server-v0.8.0, app v3.6.0; no stable/beta channel promotion"
   },
-  "completed": false
+  "completed": false,
+  "release_progress": {
+    "implementation_commit": "87f47af47efdaf5b56d9ca07e15da28ed0acbb12",
+    "workflow_fix_commits": [
+      "6b4440dc252e779406fe5b547efaf1921d629c8c",
+      "272b05e508ff6ebfc9b8d37856a31900a1a9144e",
+      "20522c191650dd056b0f4b1a266e987d3ca5a0f2",
+      "8c682896ea582e79646d3dd8dc5bb61b8e30b229"
+    ],
+    "libs": {
+      "tag": "libraries-ggml-v0.22.0-r12",
+      "run": "https://github.com/christian98b/vibe/actions/runs/52931072364",
+      "status": "published prerelease and verified",
+      "tree": "25b3817493ce",
+      "evidence": "plans/snapdragon-cohere-gpu/published-r12/verification.txt",
+      "arm64_sha256": "b0bcccf215a1b6e0007fe36bc0fc6af540ff82a6c5413755fb5548714c8f98b6",
+      "amd64_sha256": "8ce6e21d6dff59ec2bde685e98b3e60110a19dcc02be4b6072c5858ea342ee7a"
+    },
+    "server": {
+      "tag": "server-v0.8.0",
+      "run": "https://github.com/christian98b/vibe/actions/runs/52935688504",
+      "status": "published prerelease and verified",
+      "tagged_commit": "20522c191650dd056b0f4b1a266e987d3ca5a0f2",
+      "evidence": "plans/snapdragon-cohere-gpu/published-server-v0.8.0/",
+      "linux_sha256": "9bc26edcde88b264595bae0e652413f39510b7a89dcc16b9f8cf4f50e7459f1e",
+      "amd64_zip_sha256": "e3a7dea83d83dae066fc5b11d9e641e385099c2d46debf50ddada42168079965",
+      "amd64_exe_sha256": "d7aaef5f234e68e44697ada40aecf94b11a5e76ce54484c6dff578a5f99acee3",
+      "arm64_zip_sha256": "81070ef3ec248ef5636e0ef57623dcc0a3409a609d2d796016fccbdce82938cc",
+      "arm64_exe_sha256": "c7a6f1a99d8f2ae173263e6226e1d7f46922a503fe218d88c362b232299eca43",
+      "runtime_checks": "Published ARM64 binary lists Adreno and produces the exact hybrid transcript; missing-DLL fallback produces the same transcript. Published x64 binary transcribes with Vulkan and with forced --no-gpu under emulation. Raw and packaged binaries match; no regular or delay OpenCL.dll import was found."
+    },
+    "app": {
+      "version": "3.6.0",
+      "status": "pending"
+    }
+  }
 }
