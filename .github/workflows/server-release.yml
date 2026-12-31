@@ -126,6 +126,14 @@ jobs:
           if ($headerText -match 'DLL Name:\s+OpenCL\.dll') {
             throw "vibe-server must load OpenCL.dll at runtime, not through a regular or delay import"
           }
+          $readobj = Join-Path $env:LLVM_BIN "llvm-readobj.exe"
+          $imports = & $readobj --coff-imports "${{ matrix.binary }}"
+          $importsExit = $LASTEXITCODE
+          $importText = $imports | Out-String
+          if ($importsExit -ne 0 -or [string]::IsNullOrWhiteSpace($importText)) { throw "llvm-readobj import inspection failed or produced no output" }
+          if ($importText -match 'Name:\s*OpenCL\.dll') {
+            throw "vibe-server must load OpenCL.dll at runtime, not through a regular or delay import"
+          }
       - name: Package release bundle with ffmpeg
         if: matrix.archive != ''
         shell: bash
