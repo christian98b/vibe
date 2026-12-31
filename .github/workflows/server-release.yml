@@ -63,16 +63,37 @@ jobs:
         if: runner.arch == 'ARM64'
         shell: pwsh
         run: |
-          # Chocolatey installs an x64 libclang here, which the ARM64 bindgen process cannot load.
-          winget install --exact --id LLVM.LLVM --accept-package-agreements --accept-source-agreements --disable-interactivity
-          if ($LASTEXITCODE -ne 0) { throw "native ARM64 LLVM installation failed" }
-          $libclang = "C:\Program Files\LLVM\bin\libclang.dll"
-          $headers = & "C:\Program Files\LLVM\bin\llvm-readobj.exe" --file-headers $libclang
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          choco install 7zip -y
+          if ($LASTEXITCODE -ne 0) { throw "7-Zip installation failed" }
+          $archive = Join-Path $env:RUNNER_TEMP "llvm-aarch64.tar.zst"
+          $destination = Join-Path $env:RUNNER_TEMP "llvm-aarch64"
+          $url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/clang%2Bllvm-23.1.7-aarch64-pc-windows-msvc.tar.zst"
+          Invoke-WebRequest -Uri $url -OutFile $archive -TimeoutSec 600
+          $actual = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant()
+          if ($actual -ne "2e4f02678e1c895e9fcc86b2da544fb35b3622d8b2dc46a591b54980ed462d7b") {
+            throw "LLVM archive SHA-256 mismatch: $actual"
+          }
+          New-Item -ItemType Directory -Force -Path $destination | Out-Null
+          $sevenZip = "C:\Program Files\7-Zip\7z.exe"
+          & $sevenZip x $archive -o"$destination" -y
+          if ($LASTEXITCODE -ne 0) { throw "LLVM zstd extraction failed" }
+          $tar = Get-ChildItem -Path $destination -Filter "*.tar" | Select-Object -First 1
+          if ($null -eq $tar) { throw "Extracted LLVM tar not found" }
+          & $sevenZip x $tar.FullName -o"$destination" -y
+          if ($LASTEXITCODE -ne 0) { throw "LLVM tar extraction failed" }
+          $libclang = Get-ChildItem -Path $destination -Filter "libclang.dll" -Recurse | Select-Object -First 1
+          if ($null -eq $libclang) { throw "native libclang.dll not found" }
+          $llvmBin = $libclang.DirectoryName
+          $readobj = Join-Path $llvmBin "llvm-readobj.exe"
+          $headers = & $readobj --file-headers $libclang.FullName
           if ($LASTEXITCODE -ne 0 -or $headers -notmatch 'Machine:\s*IMAGE_FILE_MACHINE_ARM64') {
             throw "libclang.dll is not native ARM64: $headers"
           }
-          "C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
-          "LIBCLANG_PATH=C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$llvmBin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          "LIBCLANG_PATH=$llvmBin" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "LLVM_BIN=$llvmBin" | Out-File -FilePath $env:GITHUB_ENV -Append
       # No Vulkan SDK: the loader is opened at runtime (libs/patches/0003), so the binary links nothing from it.
       - name: Setup chore
         uses: getchore/setup-chore@v1
@@ -94,7 +115,9 @@ jobs:
         if: runner.arch == 'ARM64'
         shell: pwsh
         run: |
-          $headers = & "C:\Program Files\LLVM\bin\llvm-objdump.exe" -p "${{ matrix.binary }}"
+          $ErrorActionPreference = 'Stop'
+          $objdump = Join-Path $env:LLVM_BIN "llvm-objdump.exe"
+          $headers = & $objdump -p "${{ matrix.binary }}"
           if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($headers)) { throw "llvm-objdump failed or produced no output" }
           if ($headers -match 'DLL Name:\s+OpenCL\.dll') {
             throw "vibe-server must load OpenCL.dll at runtime, not through a regular or delay import"
