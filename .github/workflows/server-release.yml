@@ -55,12 +55,23 @@ jobs:
             package_os: windows
             package_arch: arm64
             archive: vibe-server-windows-arm64-with-ffmpeg.zip
+          # Linux ships the bare binary with no ffmpeg archive; the root chorefile's
+          # setup task expects exactly that, and the deb depends on the system ffmpeg.
+          # x86_64 builds on 22.04 to keep the GLIBC baseline the libs and the app x64
+          # leg target; ARM64 follows the libs onto 24.04 (LunarG publishes no ARM64
+          # apt packages for 22.04).
+          - runner: ubuntu-22.04
+            binary: vibe-server-linux-amd64
+            archive: ""
+          - runner: ubuntu-24.04-arm
+            binary: vibe-server-linux-arm64
+            archive: ""
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - name: Install native ARM64 LLVM and libclang
-        if: runner.arch == 'ARM64'
+        if: runner.os == 'Windows' && runner.arch == 'ARM64'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -114,7 +125,7 @@ jobs:
           fi
           cp "$src" "${{ matrix.binary }}"
       - name: Check OpenCL runtime imports (Windows ARM64)
-        if: runner.arch == 'ARM64'
+        if: runner.os == 'Windows' && runner.arch == 'ARM64'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -151,36 +162,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$env:VERSION" "${{ matrix.binary }}" --clobber
 
-  mirror-linux-amd64:
-    name: Mirror linux-amd64 from the previous server release
-    needs: create-release
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Copy vibe-server-linux-amd64 into the new draft
-        shell: bash
-        working-directory: .
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          # The fork builds Windows only, but the Ubuntu app-verification job still
-          # needs the Linux x64 binary, so each server release inherits it from the
-          # previous server release (docs/FORK.md).
-          previous=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName --jq '.[].tagName' \
-            | grep -E '^server-v[0-9]+\.[0-9]+\.[0-9]+$' \
-            | grep -vx "$VERSION" \
-            | head -1)
-          if [ -z "$previous" ]; then
-            echo "::error::No earlier server-v* release found to mirror vibe-server-linux-amd64 from"
-            exit 1
-          fi
-          echo "Mirroring vibe-server-linux-amd64 from $previous into $VERSION"
-          gh release download "$previous" --repo "$GITHUB_REPOSITORY" --pattern vibe-server-linux-amd64 --dir "$RUNNER_TEMP/mirror"
-          gh release upload "$VERSION" "$RUNNER_TEMP/mirror/vibe-server-linux-amd64" --repo "$GITHUB_REPOSITORY" --clobber
-
   publish-release:
     name: Publish release
-    needs: [build-and-upload, mirror-linux-amd64]
+    needs: [build-and-upload]
     runs-on: ubuntu-24.04
     steps:
       - name: Publish the draft

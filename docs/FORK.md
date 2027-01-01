@@ -9,22 +9,28 @@ The original bootstrap runbook is kept below for disaster recovery. The fork's
 Pages site, updater channels, and first signed app release are already live; use
 the current release procedure below instead of repeating the bootstrap steps.
 
-## Current dual-architecture Windows releases
+## Current releases: Windows and Linux, each dual-architecture
 
 The current pins are app `3.5.1`, server `v0.6.21`, and GGML
 `libraries-ggml-v0.22.0-r11`. For each new release line:
 
-1. Dispatch **Build Server Libs** and verify both Windows archives. The ARM64 recipe
-   pins clang-cl's target and rejects non-ARM64 COFF objects before upload.
-2. Push the `server-v*` tag and verify both raw servers and FFmpeg bundles; the
-   workflow mirrors `vibe-server-linux-amd64` from the previous server release
-   into the draft and publishes it once every asset is uploaded.
+1. Dispatch **Build Server Libs** and verify the four archives (Windows x64/ARM64,
+   Linux x64/ARM64); dispatch with platform `linux` alone when only the Linux
+   archives are missing, so the published Windows archives stay untouched. The
+   Windows ARM64 recipe pins clang-cl's target and rejects non-ARM64 COFF objects
+   before upload.
+2. Push the `server-v*` tag and verify the four servers — Windows FFmpeg bundles,
+   Linux raw binaries; the workflow builds all four natively and publishes the
+   draft once every asset is uploaded.
 3. Push `release-v*` at the current `main` tip. The app workflow tests the source,
-   builds Windows x64 and ARM64 sequentially, and merges both architectures into
-   `latest.json`. Do not push `main` while its verification job is running.
-4. After both app jobs pass, promote the release and generate the stable/beta
-   channel metadata as shown in step 5 below. Verify all four Windows platform keys
-   and both installer signatures before calling the release complete.
+   builds Windows x64/ARM64 and Linux x64/ARM64 sequentially, and merges the Windows
+   architectures into `latest.json` (Linux ships no updater artifacts; its users
+   update through deb/rpm/AUR). Do not push `main` while its verification job is
+   running.
+4. After all four app jobs pass, promote the release and generate the stable/beta
+   channel metadata as shown in step 5 below. Verify all four Windows platform keys,
+   both installer signatures, and the four Linux packages (deb/rpm, x64/ARM64)
+   before calling the release complete.
 
 ## 1. Configure Actions
 
@@ -67,9 +73,10 @@ gh release upload server-v0.6.19 \
 ```
 
 Do not use `--clobber`: an existing asset should be investigated, not overwritten.
-Other platform build tasks also point at the fork now. If those targets are needed
-later, mirror their assets from the same upstream release first. The two macOS
-FFmpeg archives referenced by `server/chorefile` similarly require migrating
+The macOS build tasks also point at the fork now; if macOS packaging is needed
+later, mirror its assets from the same upstream release first (Linux is built
+natively now, see the current release section above). The two macOS FFmpeg
+archives referenced by `server/chorefile` similarly require migrating
 `server-v0.6.17` before macOS packaging is used.
 
 ## 3. Publish the current GGML libraries before building the server

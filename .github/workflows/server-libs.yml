@@ -2,6 +2,15 @@ name: Build Server Libs
 
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: 'Which platforms to build'
+        type: choice
+        options:
+          - all
+          - windows
+          - linux
+        default: all
 
 permissions:
   contents: write
@@ -11,7 +20,8 @@ defaults:
     working-directory: server
 
 jobs:
-  build:
+  build-windows:
+    if: ${{ inputs.platform != 'linux' }}
     strategy:
       fail-fast: false
       matrix:
@@ -56,7 +66,7 @@ jobs:
         shell: pwsh
         run: echo "$env:RUNNER_TEMP\msys64\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
       - name: Setup Python for embedded OpenCL kernels
-        if: runner.arch == 'ARM64'
+        if: runner.os == 'Windows' && runner.arch == 'ARM64'
         uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -67,4 +77,39 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VIBE_SERVER_WINDOWS_LIB_FLAVOR: ${{ matrix.windows_lib_flavor }}
+        run: chore upload-libs
+
+  build-linux:
+    if: ${{ inputs.platform != 'windows' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # x86_64 builds on 22.04 so the shipped libs require only GLIBC>=2.35/
+          # GLIBCXX>=3.4.30, covering Debian/Mint/Ubuntu 22.04 users; the server and
+          # app x64 legs build on 22.04 too, so the whole x64 stack shares that baseline.
+          # ARM64 stays on 24.04 because LunarG publishes no ARM64 apt packages for
+          # 22.04 (glslc/libshaderc-dev unavailable there); the server and app ARM64
+          # legs follow the libs onto 24.04.
+          - runner: ubuntu-22.04
+          - runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Vulkan deps (Linux x86_64)
+        if: runner.arch == 'X64'
+        run: |
+          # glslc/libshaderc-dev are not in Ubuntu 22.04 standard repos; install via LunarG Vulkan SDK
+          wget -qO- https://packages.lunarg.com/lunarg-signing-key-pub.asc | sudo tee /etc/apt/trusted.gpg.d/lunarg.asc
+          sudo wget -qO /etc/apt/sources.list.d/lunarg-vulkan-jammy.list http://packages.lunarg.com/vulkan/lunarg-vulkan-jammy.list
+          sudo apt-get update -qq && sudo apt-get install -y -qq vulkan-sdk glslang-tools
+      - name: Install Vulkan deps (Linux ARM64)
+        if: runner.arch == 'ARM64'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libvulkan-dev glslang-tools glslc libshaderc-dev
+      - name: Setup chore
+        uses: getchore/setup-chore@v1
+      - name: Build and upload
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: chore upload-libs

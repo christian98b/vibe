@@ -241,6 +241,17 @@ jobs:
                     - platform: "windows-11-arm"
                       args: "--target aarch64-pc-windows-msvc"
                       target_triple: "aarch64-pc-windows-msvc"
+                    # Linux x64 builds on 22.04, matching the GLIBC baseline the server
+                    # libs and sidecar target; ARM64 builds on 24.04 because the bundled
+                    # server sidecar's libs require it (LunarG has no ARM64 packages for
+                    # 22.04). Linux legs add no latest.json keys: the updater serves
+                    # Windows only, Linux users update through deb/rpm/AUR.
+                    - platform: "ubuntu-22.04"
+                      args: "--target x86_64-unknown-linux-gnu"
+                      target_triple: "x86_64-unknown-linux-gnu"
+                    - platform: "ubuntu-24.04-arm"
+                      args: "--target aarch64-unknown-linux-gnu"
+                      target_triple: "aarch64-unknown-linux-gnu"
 
         runs-on: ${{ matrix.platform }}
         steps:
@@ -278,6 +289,10 @@ jobs:
             - name: Install frontend dependencies
               run: pnpm install
               working-directory: ./desktop
+
+            - name: Install Linux build dependencies
+              if: runner.os == 'Linux'
+              run: chore linux-deps
 
             - name: Fetch the sidecars for ${{ matrix.target_triple }}
               run: chore setup ${{ matrix.target_triple }}
