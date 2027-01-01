@@ -244,8 +244,8 @@ jobs:
                     # Linux x64 builds on 22.04, matching the GLIBC baseline the server
                     # libs and sidecar target; ARM64 builds on 24.04 because the bundled
                     # server sidecar's libs require it (LunarG has no ARM64 packages for
-                    # 22.04). Linux legs add no latest.json keys: the updater serves
-                    # Windows only, Linux users update through deb/rpm/AUR.
+                    # 22.04). The Linux legs add signed deb/rpm keys to latest.json; the
+                    # updater plugin installs them through the system package manager.
                     - platform: "ubuntu-22.04"
                       args: "--target x86_64-unknown-linux-gnu"
                       target_triple: "x86_64-unknown-linux-gnu"

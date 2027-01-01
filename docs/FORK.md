@@ -11,8 +11,8 @@ the current release procedure below instead of repeating the bootstrap steps.
 
 ## Current releases: Windows and Linux, each dual-architecture
 
-The current pins are app `3.5.1`, server `v0.6.21`, and GGML
-`libraries-ggml-v0.22.0-r11`. For each new release line:
+The current pins are app `3.6.3`, server `v0.8.2`, and GGML
+`libraries-ggml-v0.22.0-r12`. For each new release line:
 
 1. Dispatch **Build Server Libs** and verify the four archives (Windows x64/ARM64,
    Linux x64/ARM64); dispatch with platform `linux` alone when only the Linux
@@ -23,14 +23,13 @@ The current pins are app `3.5.1`, server `v0.6.21`, and GGML
    Linux raw binaries; the workflow builds all four natively and publishes the
    draft once every asset is uploaded.
 3. Push `release-v*` at the current `main` tip. The app workflow tests the source,
-   builds Windows x64/ARM64 and Linux x64/ARM64 sequentially, and merges the Windows
-   architectures into `latest.json` (Linux ships no updater artifacts; its users
-   update through deb/rpm/AUR). Do not push `main` while its verification job is
-   running.
+   builds Windows x64/ARM64 and Linux x64/ARM64 sequentially, and merges all
+   architectures into `latest.json` (the Linux legs contribute signed deb/rpm keys).
+   Do not push `main` while its verification job is running.
 4. After all four app jobs pass, promote the release and generate the stable/beta
-   channel metadata as shown in step 5 below. Verify all four Windows platform keys,
-   both installer signatures, and the four Linux packages (deb/rpm, x64/ARM64)
-   before calling the release complete.
+   channel metadata as shown in step 5 below. Verify the Windows and Linux platform
+   keys in `latest.json`, both installer signatures, and the four Linux packages
+   (deb/rpm, x64/ARM64) before calling the release complete.
 
 ## 1. Configure Actions
 
