@@ -1,17 +1,17 @@
 {
     "assets": [
         {
-            "url": "https://github.com/christian98b/vibe/releases/download/v3.5.1/vibe_3.5.1_arm64-setup.exe",
-            "name": "vibe_3.5.1_arm64-setup.exe",
+            "url": "https://github.com/christian98b/vibe/releases/download/v3.6.1/vibe_3.6.1_arm64-setup.exe",
+            "name": "vibe_3.6.1_arm64-setup.exe",
             "platform": "Windows",
             "arch": "windows-aarch64"
         },
         {
-            "url": "https://github.com/christian98b/vibe/releases/download/v3.5.1/vibe_3.5.1_x64-setup.exe",
-            "name": "vibe_3.5.1_x64-setup.exe",
+            "url": "https://github.com/christian98b/vibe/releases/download/v3.6.1/vibe_3.6.1_x64-setup.exe",
+            "name": "vibe_3.6.1_x64-setup.exe",
             "platform": "Windows",
             "arch": "windows-x86_64"
         }
     ],
-    "version": "v3.5.1"
+    "version": "v3.6.1"
 }

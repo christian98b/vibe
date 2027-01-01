@@ -1,23 +1,23 @@
 {
-  "version": "3.5.1",
+  "version": "3.6.1",
   "notes": "",
-  "pub_date": "2026-12-30T14:15:09.502Z",
+  "pub_date": "2026-12-31T15:34:39.323Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRV0NTUElnOGZ6OVJoWSt6K1k4V2xhUWZHbGlERGF0MHFQZ2dlZGI0NGwvWThMS0Y2RnFjeTdscm9CTWV3WXRWeTFtZU9ZQVI5ekxBNndoc1dsTnM0dXBvNEZkQmRjM1FBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjM5NDUzCWZpbGU6dmliZV8zLjUuMV94NjQtc2V0dXAuZXhlCnRrSGR5WnJlVHM1c3hvSDJtZE1vaHYyTGpteEs5QnpuRSt0aSt0bER4ZkhOcGdNY2g3Q0N2aDVCa0UvVk9ZM3VSZUg1YzBLUHMwT0hJNk5rdmFKMUJBPT0K",
-      "url": "https://github.com/christian98b/vibe/releases/download/v3.5.1/vibe_3.5.1_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRV0NTUElnOGZ6OVJrWjlZSWhZMThoK3YwNlRWMm1LenBJZ01kNHFJbXFyQ0NFZmpGTHpaTkxVVkdUelB0cUpZbm5jNXU5Um1QU2lOQmxOeW9VRmwyK3VURzE0NW0vT2dRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzMwMzU3CWZpbGU6dmliZV8zLjYuMV94NjQtc2V0dXAuZXhlCmw4MENLd0Y2RDdENFpSbndCSHgrYW9pczdSdVNRQkx1OEtSWWxJS0htQkM2cjFLNlFiZFRJeHVFRTJ0bS8yWEE1dDVndTVCcW83RlkvTW9ONng4S0N3PT0K",
+      "url": "https://github.com/christian98b/vibe/releases/download/v3.6.1/vibe_3.6.1_x64-setup.exe"
     },
     "windows-x86_64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRV0NTUElnOGZ6OVJoWSt6K1k4V2xhUWZHbGlERGF0MHFQZ2dlZGI0NGwvWThMS0Y2RnFjeTdscm9CTWV3WXRWeTFtZU9ZQVI5ekxBNndoc1dsTnM0dXBvNEZkQmRjM1FBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjM5NDUzCWZpbGU6dmliZV8zLjUuMV94NjQtc2V0dXAuZXhlCnRrSGR5WnJlVHM1c3hvSDJtZE1vaHYyTGpteEs5QnpuRSt0aSt0bER4ZkhOcGdNY2g3Q0N2aDVCa0UvVk9ZM3VSZUg1YzBLUHMwT0hJNk5rdmFKMUJBPT0K",
-      "url": "https://github.com/christian98b/vibe/releases/download/v3.5.1/vibe_3.5.1_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRV0NTUElnOGZ6OVJrWjlZSWhZMThoK3YwNlRWMm1LenBJZ01kNHFJbXFyQ0NFZmpGTHpaTkxVVkdUelB0cUpZbm5jNXU5Um1QU2lOQmxOeW9VRmwyK3VURzE0NW0vT2dRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzMwMzU3CWZpbGU6dmliZV8zLjYuMV94NjQtc2V0dXAuZXhlCmw4MENLd0Y2RDdENFpSbndCSHgrYW9pczdSdVNRQkx1OEtSWWxJS0htQkM2cjFLNlFiZFRJeHVFRTJ0bS8yWEE1dDVndTVCcW83RlkvTW9ONng4S0N3PT0K",
+      "url": "https://github.com/christian98b/vibe/releases/download/v3.6.1/vibe_3.6.1_x64-setup.exe"
     },
     "windows-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRV0NTUElnOGZ6OVZJZVgvcnp3ZnhCbDlhZkk0SkU2TXlMek9ITXJQamxaeUNJeXE1MlhRdkdFNjRKcEFiSHBuNXpEU0NCVE1uNUduSy9xZE01S0VOZmt1NE92cEcySmdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjQwMDkzCWZpbGU6dmliZV8zLjUuMV9hcm02NC1zZXR1cC5leGUKdWFhMk5vaXhQeFhiLzFnR3FjR0t4d01IbFFnbDVrRE83Q2FFOS9mNVEwYTM5akNST2lPNHJqbHB2c0NuOWVNSVY0VE5xcHFlQXlsWmRRUDlOTEVDQVE9PQo=",
-      "url": "https://github.com/christian98b/vibe/releases/download/v3.5.1/vibe_3.5.1_arm64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRV0NTUElnOGZ6OVNUcWdhd0gzcGdQdjJnUUN0Q3RHb1ZvaFM2Vm9RdVF3cHEyb01VQVNTWHBxa3BwSnVaUXF5a0ZBUGJaK0k5OW82MHBONEtXa25kOG1MSlh2Mmg0eFFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzMxMjYzCWZpbGU6dmliZV8zLjYuMV9hcm02NC1zZXR1cC5leGUKVG8xTFlsN2Yxbk05MVJpTUhqTDFsYXpzMHZ3SXN3Yy94cTRPVUd4T3pkQjhDR0NQdDBQNVhXcjM0djg1RlYzU0V4UTZ5cnh6OUh0RFRyT3Z2cXQ2RHc9PQo=",
+      "url": "https://github.com/christian98b/vibe/releases/download/v3.6.1/vibe_3.6.1_arm64-setup.exe"
     },
     "windows-aarch64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRV0NTUElnOGZ6OVZJZVgvcnp3ZnhCbDlhZkk0SkU2TXlMek9ITXJQamxaeUNJeXE1MlhRdkdFNjRKcEFiSHBuNXpEU0NCVE1uNUduSy9xZE01S0VOZmt1NE92cEcySmdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjQwMDkzCWZpbGU6dmliZV8zLjUuMV9hcm02NC1zZXR1cC5leGUKdWFhMk5vaXhQeFhiLzFnR3FjR0t4d01IbFFnbDVrRE83Q2FFOS9mNVEwYTM5akNST2lPNHJqbHB2c0NuOWVNSVY0VE5xcHFlQXlsWmRRUDlOTEVDQVE9PQo=",
-      "url": "https://github.com/christian98b/vibe/releases/download/v3.5.1/vibe_3.5.1_arm64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRV0NTUElnOGZ6OVNUcWdhd0gzcGdQdjJnUUN0Q3RHb1ZvaFM2Vm9RdVF3cHEyb01VQVNTWHBxa3BwSnVaUXF5a0ZBUGJaK0k5OW82MHBONEtXa25kOG1MSlh2Mmg0eFFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzMxMjYzCWZpbGU6dmliZV8zLjYuMV9hcm02NC1zZXR1cC5leGUKVG8xTFlsN2Yxbk05MVJpTUhqTDFsYXpzMHZ3SXN3Yy94cTRPVUd4T3pkQjhDR0NQdDBQNVhXcjM0djg1RlYzU0V4UTZ5cnh6OUh0RFRyT3Z2cXQ2RHc9PQo=",
+      "url": "https://github.com/christian98b/vibe/releases/download/v3.6.1/vibe_3.6.1_arm64-setup.exe"
     }
   }
 }
