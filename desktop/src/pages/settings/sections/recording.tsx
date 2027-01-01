@@ -84,9 +84,7 @@ function PermissionRow({ kind, label, description }: { kind: PermissionKind; lab
 
 	return (
 		<SettingsRow label={label} description={description}>
-			<span className="text-xs text-muted-foreground">
-				{checking ? m.permissionChecking() : status ? statusLabels[status]() : m.permissionCheckFailed()}
-			</span>
+			<span className="text-xs text-muted-ink">{checking ? m.permissionChecking() : status ? statusLabels[status]() : m.permissionCheckFailed()}</span>
 			{showRequest && (
 				<Button variant="outline" size="sm" disabled={checking} onClick={requestAccess}>
 					{m.requestPermission()}
@@ -141,7 +139,7 @@ function MeetPermissionRow({ enabled }: { enabled: boolean }) {
 			<button
 				type="button"
 				onClick={() => void invoke('open_screen_recording_settings')}
-				className="cursor-pointer text-xs font-medium text-primary underline-offset-4 hover:underline">
+				className="cursor-pointer text-xs font-medium text-ink underline decoration-signal underline-offset-4">
 				{m.openSystemSettings()}
 			</button>
 		</SettingsRow>

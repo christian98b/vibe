@@ -18,7 +18,7 @@ function StatusIcon({ job }: { job: Job }) {
 		case 'cancelled':
 			return <CircleSlash className="h-3.5 w-3.5 text-muted-foreground" />
 		default:
-			return <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/50" />
+			return <span className="h-1.5 w-1.5 rounded-full bg-muted-ink/50" />
 	}
 }
 
@@ -56,7 +56,7 @@ export default function FileQueue() {
 	return (
 		<div className="flex h-full min-h-0 flex-col">
 			<div className="flex items-center justify-between px-4 pt-4 pb-3">
-				<p className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
+				<p className="font-mono text-[11px] font-medium tracking-[0.08em] text-muted-ink uppercase">
 					{m.files()} · {queue.batch ? m.batchProgress({ done: String(queue.batch.done), total: String(queue.batch.total) }) : queue.jobs.length}
 				</p>
 				{queue.running && (
@@ -64,14 +64,14 @@ export default function FileQueue() {
 						type="button"
 						onClick={queue.cancelAll}
 						disabled={queue.isAborting}
-						className="cursor-pointer text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase transition-colors duration-150 hover:text-destructive disabled:opacity-50">
+						className="cursor-pointer font-mono text-[11px] font-medium tracking-[0.08em] text-muted-ink uppercase transition-colors duration-150 hover:text-destructive disabled:opacity-50">
 						{queue.isAborting ? m.aborting() : m.cancel()}
 					</button>
 				)}
 			</div>
 
 			<div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-				{queue.jobs.map((job) => {
+				{queue.jobs.map((job, index) => {
 					const selected = job.id === queue.selectedId
 					return (
 						<button
@@ -79,14 +79,14 @@ export default function FileQueue() {
 							key={job.id}
 							onClick={() => queue.selectJob(job.id)}
 							className={cn(
-								'group relative block w-full cursor-pointer rounded-xl px-3 py-2.5 text-start transition-colors duration-150',
-								selected ? 'bg-muted' : 'hover:bg-muted/60',
+								'group relative block w-full cursor-pointer border-s-2 px-3 py-2.5 text-start transition-colors duration-150',
+								selected ? 'border-signal bg-metal' : 'border-transparent hover:bg-metal/60',
 							)}>
 							<div className="flex items-center gap-2.5">
 								<span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center">
 									<StatusIcon job={job} />
 								</span>
-								<span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">{job.name}</span>
+								<span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{job.name}</span>
 								{job.status === 'running' && (
 									<span
 										role="button"
@@ -104,17 +104,24 @@ export default function FileQueue() {
 								)}
 							</div>
 
-							<p className={cn('mt-1 ps-6 truncate text-[11px]', job.status === 'error' ? 'text-destructive' : 'text-muted-foreground')}>
-								{statusLabel(job)}
+							<p
+								className={cn(
+									'mt-1 flex items-center gap-1.5 ps-6 text-[11px]',
+									job.status === 'error' ? 'text-destructive' : 'font-mono uppercase tracking-[0.08em] text-muted-ink',
+								)}>
+								<span aria-hidden className="shrink-0 font-mono text-[10px] tabular-nums text-muted-ink/60">
+									{String(index + 1).padStart(2, '0')}
+								</span>
+								<span className="min-w-0 truncate">{statusLabel(job)}</span>
 							</p>
 
 							{job.status === 'running' && (
-								<div className="mt-2 ms-6 h-[3px] overflow-hidden rounded-full bg-muted-foreground/15">
+								<div className="mt-2 ms-6 h-[3px] overflow-hidden bg-line">
 									{isPreparing(job) ? (
-										<div className="aurora-bar aurora-slide h-full rounded-full" />
+										<div className="signal-slide h-full" />
 									) : (
 										<motion.div
-											className="aurora-bar h-full rounded-full bg-primary/70"
+											className="signal-bar h-full"
 											initial={false}
 											animate={{ width: `${Math.max(2, job.progress)}%` }}
 											transition={{ duration: 0.2, ease: 'easeOut' }}

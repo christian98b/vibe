@@ -71,9 +71,9 @@ function MainContent() {
 						animate={{ opacity: 1 }}
 						exit={{ opacity: 0 }}
 						transition={{ duration: 0.15, ease: 'easeOut' }}
-						className="pointer-events-none absolute inset-3 rounded-[1.25rem] border-2 border-dashed border-ring/40 bg-background/60 backdrop-blur-[2px]">
+						className="pointer-events-none absolute inset-3 border-2 border-dashed border-signal/50 bg-paper/70">
 						<div className="flex h-full items-center justify-center">
-							<p className="text-sm font-medium text-muted-foreground">{m.dropToAddToQueue()}</p>
+							<p className="font-mono text-[12px] font-medium uppercase tracking-[0.08em] text-muted-ink">{m.dropToAddToQueue()}</p>
 						</div>
 					</motion.div>
 				)}

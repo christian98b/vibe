@@ -19,9 +19,9 @@ interface SpeakerLabelProps {
 	onAssign: (speaker: number) => void
 }
 
-const chipClass = 'me-2 align-baseline text-[11px] font-semibold text-muted-foreground'
+const chipClass = 'me-2 align-baseline font-mono text-[10px] font-medium tracking-[0.08em] text-muted-ink uppercase'
 const interactiveChipClass =
-	'-mx-1 cursor-pointer rounded-md px-1 transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/80'
+	'-mx-1 cursor-pointer rounded-none border border-line bg-paper px-1 text-ink transition-colors duration-150 hover:bg-metal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal'
 
 /**
  * The "Speaker N" tag in front of a line. Clicking it opens a small editor: the name typed there
@@ -78,14 +78,14 @@ export function SpeakerLabel({ speaker, speakers, speakerNames, editable, onRena
 						className={cn(
 							chipClass,
 							interactiveChipClass,
-							'inline-flex items-center gap-0.5 border border-dashed border-border text-muted-foreground/70 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100',
+							'inline-flex items-center gap-0.5 border border-dashed border-line bg-paper text-muted-ink opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100',
 						)}>
 						<Plus className="h-3 w-3" />
 						{label}
 					</button>
 				)}
 			</PopoverTrigger>
-			<PopoverContent align="start" className="w-64 rounded-2xl p-3">
+			<PopoverContent align="start" className="w-64 rounded-none border-line bg-paper p-3 text-ink shadow-hard">
 				{speaker != null && (
 					<form
 						className="mb-3"
@@ -94,7 +94,7 @@ export function SpeakerLabel({ speaker, speakers, speakerNames, editable, onRena
 							saveName()
 							setOpen(false)
 						}}>
-						<p className="mb-2 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{m.renameSpeaker()}</p>
+						<p className="mb-2 font-mono text-[10px] font-medium tracking-[0.08em] text-muted-ink uppercase">{m.renameSpeaker()}</p>
 						<Input
 							autoFocus
 							value={draft}
@@ -104,11 +104,11 @@ export function SpeakerLabel({ speaker, speakers, speakerNames, editable, onRena
 								if (event.key === 'Escape') cancelledRef.current = true
 							}}
 							placeholder={`${label} ${speaker + 1}`}
-							className="h-9"
+							className="h-9 rounded-none border-line bg-paper text-ink shadow-hard-sm"
 						/>
 					</form>
 				)}
-				<p className="mb-2 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{m.speakerOfThisLine()}</p>
+				<p className="mb-2 font-mono text-[10px] font-medium tracking-[0.08em] text-muted-ink uppercase">{m.speakerOfThisLine()}</p>
 				<div className="flex flex-wrap gap-1.5">
 					{speakers.map((candidate) => (
 						<button
@@ -117,10 +117,10 @@ export function SpeakerLabel({ speaker, speakers, speakerNames, editable, onRena
 							aria-pressed={candidate === speaker}
 							onClick={() => assign(candidate)}
 							className={cn(
-								'cursor-pointer rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors duration-150',
+								'cursor-pointer rounded-none border px-2.5 py-1 font-mono text-[10px] font-medium tracking-[0.08em] uppercase transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal',
 								candidate === speaker
-									? 'border-foreground/20 bg-foreground text-background'
-									: 'border-border bg-muted/50 text-muted-foreground hover:text-foreground',
+									? 'border-signal bg-signal text-on-signal shadow-hard-sm'
+									: 'border-line bg-paper text-muted-ink hover:bg-metal hover:text-ink',
 							)}>
 							{speakerName(candidate, label, speakerNames)}
 						</button>
@@ -128,7 +128,7 @@ export function SpeakerLabel({ speaker, speakers, speakerNames, editable, onRena
 					<button
 						type="button"
 						onClick={() => assign(nextSpeaker)}
-						className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-[12px] font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground">
+						className="inline-flex cursor-pointer items-center gap-1 rounded-none border border-dashed border-line bg-paper px-2.5 py-1 font-mono text-[10px] font-medium tracking-[0.08em] text-muted-ink uppercase transition-colors duration-150 hover:bg-metal hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal">
 						<Plus className="h-3 w-3" />
 						{m.newSpeaker()}
 					</button>

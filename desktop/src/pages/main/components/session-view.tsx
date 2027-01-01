@@ -32,15 +32,15 @@ export default function SessionView() {
 		<motion.div
 			initial={{ opacity: 0, y: 8 }}
 			animate={{ opacity: 1, y: 0 }}
-			transition={{ duration: 0.25, ease: 'easeOut' }}
-			className="flex min-h-0 flex-1">
+			transition={{ duration: 0.2, ease: 'easeOut' }}
+			className="flex min-h-0 flex-1 bg-paper text-ink">
 			{multiple && (
-				<aside className="hidden w-[264px] shrink-0 border-e border-border md:block">
+				<aside className="hidden w-[264px] shrink-0 border-e border-line bg-metal md:block">
 					<FileQueue />
 				</aside>
 			)}
 
-			<div className="flex min-h-0 min-w-0 flex-1 flex-col">
+			<div className="flex min-h-0 min-w-0 flex-1 flex-col bg-paper text-ink">
 				<BatchBanner />
 				<QueuePausedBanner />
 				<TranscriptToolbar job={selected} query={query} setQuery={setQuery} options={options} tab={tab} setTab={setTab} />

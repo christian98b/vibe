@@ -133,7 +133,7 @@ export default function TextArea({
 
 	return (
 		<div className="flex h-full w-full min-w-0 flex-col overflow-hidden">
-			<div className="flex w-full shrink-0 flex-wrap items-center gap-1 rounded-tl-lg rounded-tr-lg bg-muted p-1">
+			<div className="flex w-full shrink-0 flex-wrap items-center gap-1 rounded-none border border-line bg-metal p-1">
 				<CopyButton text={text} />
 
 				<Tooltip>
@@ -161,7 +161,7 @@ export default function TextArea({
 						<Button
 							variant="ghost"
 							size="icon"
-							className={cn(preference.textAreaDirection === 'rtl' ? 'bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary' : '')}
+							className={cn(preference.textAreaDirection === 'rtl' ? 'bg-signal text-on-signal hover:bg-signal/90 hover:text-on-signal' : '')}
 							onMouseDown={() => preference.setTextAreaDirection(preference.textAreaDirection === 'rtl' ? 'ltr' : 'rtl')}>
 							<AlignRight className="h-5 w-5" strokeWidth={2.1} />
 						</Button>
@@ -190,13 +190,13 @@ export default function TextArea({
 			</div>
 
 			{['html', 'pdf', 'docx'].includes(textFormat) ? (
-				<div className="transcript-editor min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-bl-lg rounded-br-lg border-x border-b border-input/70 bg-card">
+				<div className="transcript-editor min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-none border-x border-b border-line bg-paper">
 					<HTMLView preference={preference} segments={segments ?? []} file={file} />
 				</div>
 			) : textFormat === 'md' ? (
 				<div
 					dir={preference.textAreaDirection}
-					className="transcript-editor prose prose-sm dark:prose-invert min-h-0 max-w-none flex-1 overflow-x-hidden overflow-y-auto rounded-bl-lg rounded-br-lg border-x border-b border-input/70 bg-card px-4 py-3">
+					className="transcript-editor prose prose-sm dark:prose-invert min-h-0 max-w-none flex-1 overflow-x-hidden overflow-y-auto rounded-none border-x border-b border-line bg-paper px-4 py-3">
 					<SafeMarkdown>{text}</SafeMarkdown>
 				</div>
 			) : (
@@ -209,7 +209,7 @@ export default function TextArea({
 					value={text}
 					dir={preference.textAreaDirection}
 					className={cn(
-						'transcript-editor min-h-0 flex-1 resize-none overflow-x-hidden overflow-y-scroll rounded-bl-lg rounded-br-lg border-x border-b border-input/70 bg-card px-3 py-2 text-lg leading-relaxed focus:outline-none',
+						'transcript-editor min-h-0 flex-1 resize-none overflow-x-hidden overflow-y-scroll rounded-none border-x border-b border-line bg-paper px-3 py-2 text-lg leading-relaxed focus:outline-none',
 					)}
 				/>
 			)}

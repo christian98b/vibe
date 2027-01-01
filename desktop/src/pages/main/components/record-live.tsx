@@ -45,7 +45,7 @@ export default function RecordLive() {
 					<SourceRow key={source.role} source={source} saving={saving} />
 				))}
 			</div>
-			<Button onClick={() => void controller.stop()} disabled={saving} className="h-10 w-full rounded-xl" aria-busy={saving}>
+			<Button onClick={() => void controller.stop()} disabled={saving} className="h-10 w-full" aria-busy={saving}>
 				{saving ? <Spinner className="h-3.5 w-3.5" /> : <Square className="h-3.5 w-3.5 fill-current" />}
 				{saving ? m.recordingSaving() : m.stopRecording()}
 			</Button>

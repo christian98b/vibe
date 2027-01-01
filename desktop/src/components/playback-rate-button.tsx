@@ -18,10 +18,8 @@ export function PlaybackRateButton({ playbackRate, onCycle }: { playbackRate: Pl
 					onClick={onCycle}
 					aria-label={label}
 					className={cn(
-						'h-7 w-11 shrink-0 rounded-full px-0 font-mono text-[11px] font-semibold tabular-nums',
-						playbackRate === 1
-							? 'text-muted-foreground hover:text-foreground'
-							: 'bg-primary/12 text-primary hover:bg-primary/20 hover:text-primary',
+						'h-7 w-11 shrink-0 rounded-none px-0 font-mono text-[11px] font-semibold tabular-nums',
+						playbackRate === 1 ? 'text-muted-ink hover:text-ink' : 'bg-signal text-on-signal hover:bg-signal/90 hover:text-on-signal',
 					)}>
 					{displayRate}
 				</Button>

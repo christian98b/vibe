@@ -7,8 +7,8 @@ export const PDF_FONT = 'Rubik'
 
 /** The same palettes the HTML export uses, so the file matches the preview beside it. */
 const PALETTES = {
-	dark: { background: '#181818', ink: '#ececec', muted: '#a3a3a3', accent: '#60a5fa' },
-	light: { background: '#ffffff', ink: '#1a1c1f', muted: '#6e6e6e', accent: '#2563eb' },
+	dark: { paper: '#191919', ink: '#F3F2EE', metal: '#2B2B2B', line: '#44443F', signal: '#FF5A36', onSignal: '#191919', mutedInk: '#B5B5AC' },
+	light: { paper: '#F3F2EE', ink: '#191919', metal: '#D9D9D3', line: '#C8C8C0', signal: '#FF5A36', onSignal: '#191919', mutedInk: '#5F5F59' },
 } as const
 
 type Palette = (typeof PALETTES)[keyof typeof PALETTES]
@@ -16,16 +16,41 @@ type Palette = (typeof PALETTES)[keyof typeof PALETTES]
 function sheet(palette: Palette, direction: 'rtl' | 'ltr') {
 	const align = direction === 'rtl' ? ('right' as const) : ('left' as const)
 	return StyleSheet.create({
-		page: { paddingVertical: 52, paddingHorizontal: 52, backgroundColor: palette.background, fontFamily: PDF_FONT },
-		title: { fontSize: 20, fontWeight: 700, color: palette.accent, textAlign: 'center', marginBottom: 10 },
-		heading: { fontSize: 13, fontWeight: 700, color: palette.ink, textAlign: align, direction, marginTop: 18, marginBottom: 2 },
-		block: { marginTop: 12 },
+		page: { paddingVertical: 52, paddingHorizontal: 52, backgroundColor: palette.paper, color: palette.ink, fontFamily: PDF_FONT },
+		title: {
+			fontSize: 28,
+			lineHeight: 1.05,
+			fontWeight: 700,
+			color: palette.ink,
+			textAlign: align,
+			marginBottom: 18,
+			paddingBottom: 10,
+			borderBottomWidth: 3,
+			borderBottomColor: palette.signal,
+			borderBottomStyle: 'solid',
+			letterSpacing: -0.6,
+		},
+		heading: {
+			fontSize: 11,
+			fontWeight: 700,
+			color: palette.ink,
+			textAlign: align,
+			direction,
+			marginTop: 20,
+			marginBottom: 8,
+			paddingBottom: 5,
+			borderBottomWidth: 1,
+			borderBottomColor: palette.line,
+			borderBottomStyle: 'solid',
+			letterSpacing: 0.8,
+		},
+		block: { marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: palette.line, borderTopStyle: 'solid' },
 		// Timestamps read left to right whatever the transcript does — otherwise the bidi algorithm
 		// takes "-->" for a neutral inside a right-to-left line and flips it. Only the alignment follows.
-		metadata: { fontSize: 9, fontWeight: 700, color: palette.muted, textAlign: align, direction: 'ltr' as const, marginBottom: 3 },
-		body: { fontSize: 11, lineHeight: 1.45, color: palette.ink, textAlign: align, direction },
+		metadata: { fontSize: 8, fontWeight: 700, color: palette.mutedInk, textAlign: align, direction: 'ltr' as const, marginBottom: 4, letterSpacing: 0.6 },
+		body: { fontSize: 11, lineHeight: 1.55, color: palette.ink, textAlign: align, direction },
 		// The footer would inherit the page's direction and print "31 / 7"; it stays left to right.
-		footer: { position: 'absolute', bottom: 24, left: 52, right: 52, textAlign: 'center', fontSize: 9, color: palette.muted, direction: 'ltr' },
+		footer: { position: 'absolute', bottom: 24, left: 52, right: 52, textAlign: 'center', fontSize: 9, color: palette.mutedInk, direction: 'ltr' },
 	})
 }
 

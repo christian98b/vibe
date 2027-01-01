@@ -24,42 +24,49 @@ export default function Nav({ locale, availableLocales, onLocaleChange }: NavPro
 	}
 
 	return (
-		<header className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-xl">
+		<header className="sticky top-0 z-50 border-b border-line bg-paper text-ink shadow-hard-sm">
 			<div className="site-container flex h-16 items-center gap-6">
-				<Link to="/" aria-label={m.home()} className="flex items-center gap-2.5 text-foreground transition-opacity hover:opacity-80">
+				<Link
+					to="/"
+					className="flex items-center gap-2.5 rounded-none py-2 text-ink transition-opacity hover:opacity-80 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none">
 					<Logo className="size-7" />
 					<span className="text-[17px] font-semibold tracking-[-0.03em]">Vibe</span>
+					<span className="sr-only">{m.home()}</span>
 				</Link>
 
-				<nav className="hidden items-center sm:flex">
-					<Link to="/features" className="rounded-full px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
+				<nav className="hidden items-center gap-1 sm:flex">
+					<Link
+						to="/features"
+						className="inline-flex min-h-11 items-center rounded-none px-3 py-1.5 font-mono text-[11px] tracking-[0.08em] text-muted-ink uppercase transition-colors hover:bg-metal hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none">
 						{m.features()}
 					</Link>
-					<Link to="/models" className="rounded-full px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
+					<Link
+						to="/models"
+						className="inline-flex min-h-11 items-center rounded-none px-3 py-1.5 font-mono text-[11px] tracking-[0.08em] text-muted-ink uppercase transition-colors hover:bg-metal hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none">
 						{m.models()}
 					</Link>
 				</nav>
 
-				<ul className="ms-auto flex items-center gap-4">
+				<div className="ms-auto flex items-center gap-3">
 					{import.meta.env.DEV && (
 						<button
 							type="button"
 							aria-label="Toggle theme (dev)"
 							onClick={() => document.documentElement.classList.toggle('dark')}
-							className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+							className="inline-flex size-11 cursor-pointer items-center justify-center rounded-none border border-transparent text-muted-ink transition-colors hover:border-line hover:bg-metal hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none">
 							<Sun className="size-4 dark:hidden" />
 							<Moon className="hidden size-4 dark:block" />
 						</button>
 					)}
 					<LanguageSelector locale={locale} availableLocales={availableLocales} onLocaleChange={onLocaleChange} />
-					<li>
-						<Button size="sm" asChild>
+					<div>
+						<Button size="sm" asChild className="h-11 border-ink bg-signal px-4 text-on-signal shadow-hard-sm hover:bg-signal/90">
 							<a href="#download" onClick={onDownloadClick}>
 								{m.download()}
 							</a>
 						</Button>
-					</li>
-				</ul>
+					</div>
+				</div>
 			</div>
 		</header>
 	)

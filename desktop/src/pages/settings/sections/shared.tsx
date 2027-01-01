@@ -7,7 +7,7 @@ import type { viewModel } from '../view-model'
 export type SettingsViewModel = ReturnType<typeof viewModel>
 
 /** Shared control sizing for compact row controls (selects / inputs). */
-export const rowControlClass = 'h-9 rounded-lg'
+export const rowControlClass = 'h-9 rounded-none'
 
 /**
  * A settings group: optional heading + one bordered container whose rows are
@@ -28,11 +28,11 @@ export function SettingsGroup({
 		<section className="space-y-2">
 			{(title || description) && (
 				<div className="space-y-0.5 px-1">
-					{title && <h3 className="text-[13px] font-medium text-foreground">{title}</h3>}
-					{description && <p className="text-xs text-muted-foreground">{description}</p>}
+					{title && <h3 className="font-mono text-[11px] font-medium tracking-[0.08em] text-muted-ink uppercase">{title}</h3>}
+					{description && <p className="text-xs text-muted-ink">{description}</p>}
 				</div>
 			)}
-			<div className={cn('divide-y divide-border/45 overflow-hidden rounded-xl border border-border/60 bg-card', className)}>{children}</div>
+			<div className={cn('divide-y divide-line overflow-hidden rounded-none border border-line bg-paper shadow-hard-sm', className)}>{children}</div>
 		</section>
 	)
 }
@@ -41,8 +41,8 @@ export function SettingsGroup({
 function RowLabel({ label, description, clamp = true }: { label: ReactNode; description?: ReactNode; clamp?: boolean }) {
 	return (
 		<div className="min-w-0 space-y-0.5">
-			<div className="text-sm text-foreground">{label}</div>
-			{description && <p className={cn('text-xs text-muted-foreground', clamp && 'line-clamp-1')}>{description}</p>}
+			<div className="text-sm text-ink">{label}</div>
+			{description && <p className={cn('text-xs text-muted-ink', clamp && 'line-clamp-1')}>{description}</p>}
 		</div>
 	)
 }
@@ -87,14 +87,14 @@ export function SettingsField({
 		<div className={cn('space-y-2 px-4 py-3', className)}>
 			{(label || description) && <RowLabel label={label} description={description} clamp={false} />}
 			{children}
-			{footer && <div className="text-end text-xs text-muted-foreground">{footer}</div>}
+			{footer && <div className="text-end text-xs text-muted-ink">{footer}</div>}
 		</div>
 	)
 }
 
 /** A quiet note inside a group (e.g. "supports up to 4 speakers"). */
 export function SettingsNote({ children }: { children: ReactNode }) {
-	return <p className="px-4 py-2.5 text-xs text-muted-foreground">{children}</p>
+	return <p className="px-4 py-2.5 text-xs text-muted-ink">{children}</p>
 }
 
 /** Whole-row clickable action: label on the left, small muted icon on the right. */
@@ -126,12 +126,12 @@ export function ActionRow({
 			onClick={activateOnClick ? onClick : undefined}
 			className={cn(
 				'flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-4 px-4 py-2.5 text-start transition-colors',
-				destructive ? 'text-destructive hover:bg-destructive/10' : 'hover:bg-accent/45',
+				destructive ? 'text-destructive hover:bg-destructive/10' : 'hover:bg-metal',
 				'disabled:pointer-events-none disabled:opacity-50',
 				className,
 			)}>
 			<RowLabel label={<span className="text-sm">{label}</span>} description={description} />
-			{icon && <span className={cn('shrink-0', destructive ? 'text-destructive' : 'text-muted-foreground')}>{icon}</span>}
+			{icon && <span className={cn('shrink-0', destructive ? 'text-destructive' : 'text-muted-ink')}>{icon}</span>}
 		</button>
 	)
 }
@@ -161,7 +161,7 @@ export function IconAction({
 					aria-label={label}
 					disabled={disabled}
 					onClick={onClick}
-					className={cn('h-9 w-9 rounded-lg text-muted-foreground hover:text-foreground', className)}
+					className={cn('h-9 w-9 rounded-none text-muted-ink hover:text-ink', className)}
 					{...props}>
 					{icon}
 				</Button>

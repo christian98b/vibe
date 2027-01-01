@@ -42,12 +42,12 @@ export default function ResummarizeDialog({ onSubmit, loading, open: openProp, o
 		<Dialog open={open} onOpenChange={setOpen}>
 			{!controlled && (
 				<DialogTrigger asChild>
-					<Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" disabled={loading}>
+					<Button variant="ghost" size="icon" className="h-8 w-8 text-muted-ink hover:text-ink" disabled={loading}>
 						<Sparkles className="h-4 w-4" />
 					</Button>
 				</DialogTrigger>
 			)}
-			<DialogContent className="max-w-lg rounded-2xl border-border/60 bg-card/95 p-6 shadow-xl">
+			<DialogContent className="max-w-lg">
 				<DialogHeader>
 					<DialogTitle className="text-lg font-semibold">{m.customizeSummary()}</DialogTitle>
 				</DialogHeader>
@@ -61,10 +61,8 @@ export default function ResummarizeDialog({ onSubmit, loading, open: openProp, o
 									setSelected(preset.id)
 									setPrompt(preset.prompt)
 								}}
-								className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
-									selected === preset.id
-										? 'border-primary bg-primary/10 text-primary'
-										: 'border-border/65 bg-background/50 text-muted-foreground hover:bg-accent/40'
+								className={`cursor-pointer rounded-none border px-2.5 py-1 text-xs font-medium transition-colors ${
+									selected === preset.id ? 'border-signal bg-signal text-on-signal' : 'border-line bg-paper text-muted-ink hover:bg-metal'
 								}`}>
 								{presetLabel(preset.id)}
 							</button>

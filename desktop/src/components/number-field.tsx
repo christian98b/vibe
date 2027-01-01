@@ -81,12 +81,15 @@ export default function NumberField({ value, onChange, min, max, step = 1, suffi
 	const display = draft ?? format?.(value) ?? String(value)
 
 	const stepButton =
-		'flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-30'
+		'flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-none text-muted-ink transition-colors duration-150 hover:bg-metal hover:text-ink disabled:pointer-events-none disabled:opacity-30'
 
 	return (
 		<div
 			dir="ltr"
-			className={cn('flex h-9 items-center gap-0.5 rounded-full border border-border/70 bg-transparent px-1 transition-colors duration-150', className)}>
+			className={cn(
+				'flex h-9 items-center gap-0.5 rounded-none border border-line bg-paper px-1 shadow-hard-sm transition-colors duration-150',
+				className,
+			)}>
 			<button
 				type="button"
 				aria-hidden
@@ -136,9 +139,9 @@ export default function NumberField({ value, onChange, min, max, step = 1, suffi
 					}}
 					// Sized to its content so the control stays compact whatever the number is.
 					style={{ width: `${Math.max(2, display.length)}ch` }}
-					className="bg-transparent text-center text-sm tabular-nums text-foreground outline-none"
+					className="bg-transparent text-center text-sm tabular-nums text-ink outline-none"
 				/>
-				{suffix && <span className="shrink-0 text-xs text-muted-foreground">{suffix}</span>}
+				{suffix && <span className="shrink-0 text-xs text-muted-ink">{suffix}</span>}
 			</span>
 
 			<button

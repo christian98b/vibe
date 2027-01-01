@@ -9,18 +9,14 @@ interface Supporter {
 	time_ago: string
 }
 
-/** Softens the top and bottom of a marquee viewport without painting over the page background. */
-const FADE_MASK =
-	'[mask-image:linear-gradient(to_bottom,transparent_0%,black_9%,black_91%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,black_9%,black_91%,transparent_100%)]'
-
 function SupporterCard({ supporter }: { supporter: Supporter }) {
 	return (
-		<figure className="rounded-2xl border border-border bg-card p-5">
-			<blockquote className="line-clamp-4 text-[14px] leading-6 break-words text-foreground/90">{supporter.message}</blockquote>
+		<figure className="rounded-none border border-line bg-paper p-5 text-ink shadow-hard-sm">
+			<blockquote className="line-clamp-4 text-[14px] leading-6 break-words text-ink">{supporter.message}</blockquote>
 			<figcaption className="mt-4 flex items-center gap-2">
-				<Heart className="size-3 shrink-0 text-muted-foreground/70" />
-				<span className="truncate text-[13px] font-medium text-foreground">{supporter.name}</span>
-				<span className="ms-auto shrink-0 text-[12px] text-muted-foreground">{supporter.time_ago}</span>
+				<Heart className="size-3 shrink-0 text-muted-ink" />
+				<span className="truncate text-[13px] font-medium text-ink">{supporter.name}</span>
+				<span className="ms-auto shrink-0 text-[12px] text-muted-ink">{supporter.time_ago}</span>
 			</figcaption>
 		</figure>
 	)
@@ -71,19 +67,22 @@ export default function WallOfLove() {
 	const durations = [60, 80, 50]
 
 	return (
-		<section className="mt-20 w-full [contain-intrinsic-size:0_700px] [content-visibility:auto] lg:mt-28">
-			<div className="mb-10 flex flex-col items-center gap-4">
-				<span className="flex size-9 items-center justify-center rounded-full text-primary ring-1 ring-border">
-					<Heart className="size-4 fill-rose-500 text-rose-500" />
+		<section className="mt-20 w-full border-t border-line pt-10 [contain-intrinsic-size:0_700px] [content-visibility:auto] lg:mt-28">
+			<div className="mb-10 flex flex-col items-center gap-4 text-center">
+				<p className="eyebrow text-ink">04 / {m['support-vibe']()}</p>
+				<span className="flex size-9 items-center justify-center rounded-none border border-line bg-signal text-on-signal shadow-hard-sm">
+					<Heart className="size-4 fill-current text-current" />
 				</span>
-				<h2 className="text-center text-[1.5rem] font-semibold tracking-[-0.02em] text-foreground lg:text-[1.875rem]">{m['loved-by-thousands']()}</h2>
+				<h2 className="max-w-[24ch] text-center text-[2rem] leading-[1.05] font-semibold tracking-[-0.03em] text-ink text-balance lg:text-[2.5rem]">
+					{m['loved-by-thousands']()}
+				</h2>
 			</div>
 			{/* Mobile: single column vertical marquee */}
-			<div dir="ltr" className={`group relative h-[450px] overflow-hidden md:hidden ${FADE_MASK} [&:hover_.animate-marquee-up]:pause`}>
+			<div dir="ltr" className="group relative h-[450px] overflow-hidden md:hidden [&:hover_.animate-marquee-up]:pause">
 				<MarqueeColumn supporters={supporters} duration={120} />
 			</div>
 			{/* Desktop: 3 columns */}
-			<div dir="ltr" className={`relative hidden overflow-hidden md:block ${FADE_MASK}`}>
+			<div dir="ltr" className="relative hidden overflow-hidden md:block">
 				<div className="group grid h-[600px] grid-cols-3 gap-4 [&:hover_.animate-marquee-up]:pause">
 					{columns.map((col, i) => (
 						<MarqueeColumn key={i} supporters={col} duration={durations[i]} />

@@ -215,7 +215,7 @@ export function FlagSlot({ code, name }: { code: string; name?: string }) {
 	const flag = flagFor(code, name)
 	return (
 		<span aria-hidden className="inline-flex w-6 shrink-0 justify-center text-[15px] leading-none">
-			{flag ?? <Globe className="h-3.5 w-3.5 text-muted-foreground" />}
+			{flag ?? <Globe className="h-3.5 w-3.5 text-muted-ink" />}
 		</span>
 	)
 }
@@ -289,12 +289,12 @@ export function LanguageCombobox({
 						if (!open) setOpen(true)
 					}}
 					className={cn(
-						'flex items-center gap-2 border text-start transition-colors duration-150',
-						prominent ? 'h-9 w-[200px] rounded-full bg-card px-3 text-[13px] font-medium' : 'h-9 w-full rounded-lg bg-transparent px-3 text-sm',
-						open ? 'border-ring/60' : 'cursor-pointer border-border hover:bg-muted/60',
+						'flex items-center gap-2 rounded-none border bg-paper text-start shadow-hard-sm transition-colors duration-150',
+						prominent ? 'h-9 w-[200px] px-3 text-[13px] font-medium' : 'h-9 w-full px-3 text-sm',
+						open ? 'border-signal' : 'cursor-pointer border-line hover:bg-metal',
 						className,
 					)}>
-					<Globe className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+					<Globe className="h-3.5 w-3.5 shrink-0 text-muted-ink" />
 					{open ? (
 						<input
 							ref={inputRef}
@@ -309,7 +309,7 @@ export function LanguageCombobox({
 							placeholder={triggerLabel}
 							aria-label={ariaLabel}
 							className={cn(
-								'w-full min-w-0 bg-transparent text-inherit outline-none placeholder:text-muted-foreground',
+								'w-full min-w-0 bg-transparent text-inherit outline-none placeholder:text-muted-ink',
 								capitalize && 'placeholder:capitalize',
 							)}
 						/>
@@ -327,13 +327,13 @@ export function LanguageCombobox({
 			<PopoverContent
 				align={align}
 				onOpenAutoFocus={(event) => event.preventDefault()}
-				className={cn('rounded-2xl p-0', prominent ? 'w-[240px]' : 'w-[var(--radix-popper-anchor-width)] min-w-[240px]', contentClassName)}>
+				className={cn('rounded-none p-0', prominent ? 'w-[240px]' : 'w-[var(--radix-popper-anchor-width)] min-w-[240px]', contentClassName)}>
 				<div ref={listRef} className="max-h-72 overflow-y-auto p-1.5">
-					{flat.length === 0 && <p className="px-3 py-6 text-center text-[13px] text-muted-foreground">{emptyLabel ?? m.noMatches()}</p>}
+					{flat.length === 0 && <p className="px-3 py-6 text-center text-[13px] text-muted-ink">{emptyLabel ?? m.noMatches()}</p>}
 					{groups.map((group, groupIndex) => (
 						<div key={group.label ?? `group-${groupIndex}`}>
 							{group.label && (
-								<p className="px-2.5 pt-2.5 pb-1 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{group.label}</p>
+								<p className="px-2.5 pt-2.5 pb-1 font-mono text-[11px] font-medium tracking-[0.08em] text-muted-ink uppercase">{group.label}</p>
 							)}
 							{group.items.map((entry) => {
 								runningIndex += 1
@@ -347,19 +347,19 @@ export function LanguageCombobox({
 										onClick={() => pick(entry.code)}
 										onMouseMove={() => setHighlighted(index)}
 										className={cn(
-											'flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-sm text-foreground',
-											index === highlighted && 'bg-muted/70',
+											'flex w-full cursor-pointer items-center gap-2.5 rounded-none px-2.5 py-2 text-start text-sm text-ink',
+											index === highlighted && 'bg-metal',
 											entry.emphasis && 'font-medium',
 										)}>
 										{entry.globe ? (
 											<span aria-hidden className="inline-flex w-6 shrink-0 justify-center">
-												<Globe className="h-3.5 w-3.5 text-muted-foreground" />
+												<Globe className="h-3.5 w-3.5 text-muted-ink" />
 											</span>
 										) : (
 											<FlagSlot code={entry.flagCode ?? entry.code} name={entry.flagName} />
 										)}
 										<span className={cn('min-w-0 flex-1 truncate', capitalize && 'capitalize')}>{entry.label}</span>
-										{active && <Check className="h-4 w-4 shrink-0 text-foreground" />}
+										{active && <Check className="h-4 w-4 shrink-0 text-ink" />}
 									</button>
 								)
 							})}

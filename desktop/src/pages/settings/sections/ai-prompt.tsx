@@ -84,17 +84,15 @@ export function AiPromptSection({ vm, task }: { vm: SettingsViewModel; task: AiT
 								aria-pressed={selected}
 								onClick={() => update({ preset: preset.id, prompt: preset.prompt })}
 								className={cn(
-									'cursor-pointer rounded-full border px-3 py-1 text-[12px] transition-colors',
-									selected
-										? 'border-primary bg-primary text-primary-foreground'
-										: 'border-border bg-muted text-muted-foreground hover:text-foreground',
+									'cursor-pointer rounded-none border px-3 py-1 text-[12px] transition-colors',
+									selected ? 'border-signal bg-signal text-on-signal' : 'border-line bg-metal text-muted-ink hover:text-ink',
 								)}>
 								{presetLabel(preset.id)}
 							</button>
 						)
 					})}
 					{settings.preset === 'custom' && (
-						<span className="rounded-full border border-primary bg-primary px-3 py-1 text-[12px] text-primary-foreground">{m.presetCustom()}</span>
+						<span className="rounded-none border border-signal bg-signal px-3 py-1 text-[12px] text-on-signal">{m.presetCustom()}</span>
 					)}
 				</div>
 			</SettingsGroup>
@@ -106,17 +104,18 @@ export function AiPromptSection({ vm, task }: { vm: SettingsViewModel; task: AiT
 						value={settings.prompt}
 						onChange={(e) => update({ prompt: e.target.value, preset: 'custom' })}
 						spellCheck={false}
-						className="max-h-[480px] min-h-[220px] w-full resize-y overflow-y-auto rounded-lg bg-muted/40 font-mono text-[12px] leading-relaxed"
+						className="max-h-[480px] min-h-[220px] w-full resize-y overflow-y-auto rounded-none bg-paper font-mono text-[12px] leading-relaxed"
 					/>
 					{!valid && (
 						<p className="text-xs text-destructive">
 							{m.promptMustContainPlaceholder({ placeholder: task === 'summary' ? PLACEHOLDERS.transcript : PLACEHOLDERS.text })}
 						</p>
 					)}
-					<div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-muted-foreground">
+					<div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-muted-ink">
 						{placeholdersFor(task).map((item) => (
-							<button key={item.token} type="button" onClick={() => insert(item.token)} className="cursor-pointer hover:text-foreground">
-								<code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px] text-foreground">{item.token}</code> {item.hint}
+							<button key={item.token} type="button" onClick={() => insert(item.token)} className="cursor-pointer hover:text-ink">
+								<code className="rounded-none border border-line bg-metal px-1 py-0.5 font-mono text-[11px] text-ink">{item.token}</code>{' '}
+								{item.hint}
 							</button>
 						))}
 					</div>
@@ -129,13 +128,13 @@ export function AiPromptSection({ vm, task }: { vm: SettingsViewModel; task: AiT
 						<Textarea
 							value={sample}
 							onChange={(e) => setSample(e.target.value)}
-							className="min-h-[60px] w-full resize-y rounded-lg bg-muted/40 text-sm"
+							className="min-h-[60px] w-full resize-y rounded-none bg-paper text-sm"
 						/>
 						<div className="flex items-center gap-3">
 							<Button
 								variant="outline"
 								size="sm"
-								className="rounded-lg"
+								className="rounded-none"
 								onClick={() => void tryIt()}
 								disabled={trial?.status === 'running' || !valid || !sample.trim()}>
 								{trial?.status === 'running' && <Spinner className="h-3.5 w-3.5" />}
@@ -143,7 +142,9 @@ export function AiPromptSection({ vm, task }: { vm: SettingsViewModel; task: AiT
 							</Button>
 						</div>
 						{trial?.status === 'done' && (
-							<p className="rounded-lg border border-border/60 bg-card px-3 py-2 text-sm whitespace-pre-wrap">{trial.text || m.aiTryEmpty()}</p>
+							<p className="rounded-none border border-line bg-paper px-3 py-2 text-sm whitespace-pre-wrap shadow-hard-sm">
+								{trial.text || m.aiTryEmpty()}
+							</p>
 						)}
 						{trial?.status === 'error' && <pre className="text-xs break-all whitespace-pre-wrap text-destructive">{trial.error}</pre>}
 					</div>

@@ -111,8 +111,8 @@ function htmlText(value: string) {
 function serializeHtml(segments: Segment[], summary: string, options: TranscriptExportOptions) {
 	const dark = options.theme === 'dark'
 	const palette = dark
-		? { background: '#181818', foreground: '#ececec', muted: '#a3a3a3', primary: '#60a5fa', border: '#303030' }
-		: { background: '#ffffff', foreground: '#1a1c1f', muted: '#6e6e6e', primary: '#2563eb', border: '#e6e6e6' }
+		? { paper: '#191919', ink: '#F3F2EE', metal: '#2B2B2B', line: '#44443F', signal: '#FF5A36', onSignal: '#191919', mutedInk: '#B5B5AC' }
+		: { paper: '#F3F2EE', ink: '#191919', metal: '#D9D9D3', line: '#C8C8C0', signal: '#FF5A36', onSignal: '#191919', mutedInk: '#5F5F59' }
 	const transcript = segments
 		.map((segment) => {
 			const metadata = segmentMetadata(segment, options)
@@ -134,7 +134,7 @@ function serializeHtml(segments: Segment[], summary: string, options: Transcript
 		'<meta charset="utf-8">',
 		`<meta name="color-scheme" content="${dark ? 'dark' : 'light'}">`,
 		`<title>${escapeHtml(title)}</title>`,
-		`<style>:root{color-scheme:${dark ? 'dark' : 'light'}}html,body{min-height:100%;margin:0;background:${palette.background};color:${palette.foreground}}.html{box-sizing:border-box;min-height:100vh;font-family:Roboto,Arial,sans-serif;max-width:1000px;margin:auto;padding:22px;line-height:1.5;background:${palette.background};color:${palette.foreground}}.html h1{text-align:center;color:${palette.primary}}.html h2{border-bottom:1px solid ${palette.border};padding-bottom:.35rem}.html .segment{margin-top:18px}.html .metadata{font-size:.8rem;font-weight:600;color:${palette.muted}}.html .segment p,.html .summary p{white-space:normal}</style>`,
+		`<style>:root{color-scheme:${dark ? 'dark' : 'light'}}*{box-sizing:border-box}html,body{min-height:100%;margin:0;background:${palette.metal};color:${palette.ink}}body{padding:24px}::selection{background:${palette.signal};color:${palette.onSignal}}.html{min-height:calc(100vh - 48px);max-width:1000px;margin:0 auto;padding:48px;border:1px solid ${palette.line};background:${palette.paper};color:${palette.ink};font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6}.html h1{margin:0 0 32px;padding:0 0 16px;border-bottom:4px solid ${palette.signal};color:${palette.ink};font-size:clamp(32px,6vw,56px);font-weight:700;letter-spacing:-.045em;line-height:1.05;text-align:start}.html h2{margin:32px 0 16px;padding:0 0 8px;border-bottom:1px solid ${palette.line};color:${palette.ink};font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:11px;font-weight:700;letter-spacing:.1em;line-height:1.4;text-transform:uppercase}.html .segment{margin:0;padding:20px 0;border-bottom:1px solid ${palette.line}}.html .metadata{margin:0 0 6px;color:${palette.mutedInk};font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:10px;font-weight:600;letter-spacing:.1em;line-height:1.4;text-transform:uppercase}.html .segment p,.html .summary p{margin:0;white-space:normal}.html .summary{padding:20px;border:1px solid ${palette.line};background:${palette.metal}}@media screen{.html{box-shadow:6px 6px 0 ${palette.signal}}}@media print{@page{margin:16mm}html,body{background:#fff;color:#191919}body{padding:0}.html{min-height:0;max-width:none;margin:0;padding:0;border:0;box-shadow:none;background:#fff;color:#191919}.html h1,.html h2{color:#191919}.html .metadata{color:#5F5F59}.html .segment,.html .summary{border-color:#C8C8C0}.html .summary{background:transparent}.html h1,.html h2,.html .metadata{break-after:avoid}}</style>`,
 		'</head>',
 		'<body>',
 		`<main class="html printable" dir="${options.direction}">`,

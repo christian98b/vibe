@@ -26,7 +26,7 @@ export default function ModelDownloadPrompt() {
 	}
 
 	return (
-		<aside className="fixed bottom-4 left-4 right-4 z-40 rounded-xl border border-border/70 bg-card/95 p-4 shadow-xl backdrop-blur-md sm:left-auto sm:w-[340px]">
+		<aside className="fixed bottom-4 left-4 right-4 z-40 border border-line bg-paper p-4 shadow-hard sm:left-auto sm:w-[340px]">
 			<Button
 				variant="ghost"
 				size="icon"
@@ -38,7 +38,7 @@ export default function ModelDownloadPrompt() {
 
 			<div className="pr-7">
 				<p className="font-medium">{m.noModelsInstalled()}</p>
-				<p className="mt-1 text-sm text-muted-foreground">{m.downloadDefaultModelDescription()}</p>
+				<p className="mt-1 text-sm text-muted-ink">{m.downloadDefaultModelDescription()}</p>
 			</div>
 
 			<Button size="sm" className="mt-3 w-full" onClick={downloadDefaultModel}>

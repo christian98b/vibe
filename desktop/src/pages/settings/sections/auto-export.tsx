@@ -80,10 +80,8 @@ export function AutoExportSection({ vm }: { vm: SettingsViewModel }) {
 								onClick={() => toggleFormat(choice.value)}
 								aria-pressed={selected}
 								className={cn(
-									'cursor-pointer rounded-full border px-3 py-1 text-[12px] transition-colors',
-									selected
-										? 'border-primary bg-primary text-primary-foreground'
-										: 'border-border bg-muted text-muted-foreground hover:text-foreground',
+									'cursor-pointer rounded-none border px-3 py-1 text-[12px] transition-colors',
+									selected ? 'border-signal bg-signal text-on-signal' : 'border-line bg-metal text-muted-ink hover:text-ink',
 								)}>
 								{choice.label}
 							</button>
@@ -104,18 +102,18 @@ export function AutoExportSection({ vm }: { vm: SettingsViewModel }) {
 								onChange={() => update({ destination: choice.value })}
 							/>
 							<span className="min-w-0 flex-1">
-								<span className="flex items-center gap-2 text-sm text-foreground">
+								<span className="flex items-center gap-2 text-sm text-ink">
 									{choice.label}
 									{choice.value === 'folder' && (
 										<button
 											type="button"
 											onClick={() => void chooseFolder()}
-											className="cursor-pointer text-[12px] text-primary underline-offset-4 hover:underline">
+											className="cursor-pointer text-[12px] text-ink underline decoration-signal underline-offset-4">
 											{m.autoExportChooseFolder()}
 										</button>
 									)}
 								</span>
-								<span className="block truncate text-[11px] text-muted-foreground" title={choice.info}>
+								<span className="block truncate text-[11px] text-muted-ink" title={choice.info}>
 									{choice.info}
 								</span>
 							</span>

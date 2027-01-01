@@ -43,7 +43,7 @@ export default function AudioDeviceInput({ type, devices, device, setDevice, dis
 					))}
 				</SelectContent>
 			</Select>
-			{hint && <p className="text-[11px] leading-4 text-muted-foreground">{hint}</p>}
+			{hint && <p className="text-[11px] leading-4 text-muted-ink">{hint}</p>}
 		</div>
 	)
 }

@@ -35,7 +35,7 @@ export default function RecoveredRecordingCard({ job, info, dir }: { job: Job; i
 	}
 
 	return (
-		<div dir={dir} className="flex w-full max-w-md flex-col items-stretch gap-5 rounded-2xl border border-border/60 bg-card/55 p-6 shadow-xs">
+		<div dir={dir} className="flex w-full max-w-md flex-col items-stretch gap-5 border border-line bg-paper p-6 shadow-hard">
 			<div role="status" className="flex items-start gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-3">
 				<TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
 				<div className="min-w-0 text-start">

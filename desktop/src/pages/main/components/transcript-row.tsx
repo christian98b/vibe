@@ -91,18 +91,14 @@ const TranscriptRow = memo(function TranscriptRow({
 			animate={{ opacity: 1, y: 0 }}
 			transition={{ duration: 0.15, ease: 'easeOut' }}
 			className={cn(
-				'group relative -mx-3 flex gap-3 rounded-xl px-3 py-2 transition-colors duration-150',
-				single && !active && editable && !isEditing && 'hover:bg-muted/40',
+				'group relative -mx-3 flex gap-3 rounded-none px-3 py-2 transition-colors duration-150',
+				single && !active && editable && !isEditing && 'hover:bg-metal/50',
 			)}>
-			{/*
-			 * The line being spoken gets a wash that fades out along the text instead of a block of
-			 * colour with a hard edge — it reads as lighting rather than selection, and it can cross-fade.
-			 * A paragraph lights only the sentence being spoken, further down.
-			 */}
+			{/* The spoken line gets a solid Metal wash and a logical Signal edge; paragraphs mark only the active sentence. */}
 			<span
 				aria-hidden
 				className={cn(
-					'pointer-events-none absolute inset-0 rounded-xl bg-gradient-to-r from-foreground/[0.07] via-foreground/[0.04] to-transparent transition-opacity duration-500 ease-out rtl:bg-gradient-to-l',
+					'pointer-events-none absolute inset-0 rounded-none border-s-2 border-signal bg-metal transition-opacity duration-150 ease-out',
 					active && single ? 'opacity-100' : 'opacity-0',
 				)}
 			/>
@@ -114,9 +110,9 @@ const TranscriptRow = memo(function TranscriptRow({
 				aria-label={m.playFromHere()}
 				title={timestamp}
 				className={cn(
-					'group/play relative z-10 mt-[3px] flex h-5 shrink-0 cursor-pointer items-center justify-end rounded-sm font-mono text-[11px] tracking-tight tabular-nums transition-colors duration-150 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/80',
+					'group/play relative z-10 mt-[3px] flex h-5 shrink-0 cursor-pointer items-center justify-end rounded-none font-mono text-[10px] tracking-[0.08em] tabular-nums transition-colors duration-150 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal',
 					options.showTimestamps ? 'w-[52px]' : 'w-4',
-					active ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
+					active ? 'text-ink' : 'text-muted-ink hover:text-ink',
 				)}>
 				{options.showTimestamps && <span className="transition-opacity duration-150 group-hover/play:opacity-0">{timestamp}</span>}
 				<Play
@@ -140,7 +136,7 @@ const TranscriptRow = memo(function TranscriptRow({
 					/>
 				)}
 
-				<div className={cn('whitespace-pre-wrap text-foreground', textSizeClass[options.textSize])}>
+				<div className={cn('whitespace-pre-wrap text-ink', textSizeClass[options.textSize])}>
 					{row.sentences.map((sentence, position) =>
 						editing?.id === sentence.id ? (
 							<SegmentEditor
@@ -165,10 +161,10 @@ const TranscriptRow = memo(function TranscriptRow({
 										onStartEdit(sentence.id, 'end')
 									}}
 									className={cn(
-										'rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
-										single ? 'block' : 'box-decoration-clone py-[2px] transition-colors duration-300',
+										'rounded-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-paper',
+										single ? 'block' : 'box-decoration-clone py-[2px] transition-colors duration-150',
 										editable && 'cursor-text',
-										!single && (sentence.id === activeId ? 'bg-foreground/[0.09]' : 'hover:bg-foreground/[0.05]'),
+										!single && (sentence.id === activeId ? 'bg-signal/20 text-ink' : 'hover:bg-metal/60'),
 									)}>
 									<Highlight text={sentence.text} query={query} />
 								</span>

@@ -43,15 +43,17 @@ export default function Docs() {
 	}, [])
 
 	return (
-		<main className="mx-auto w-full max-w-[1065px] px-5 pb-24 pt-14 lg:pt-20" dir={getTextDirection(locale)}>
-			<header>
-				<p className="eyebrow">Documentation</p>
-				<h1 className="mt-4 text-[2rem] font-semibold leading-[1.08] tracking-[-0.03em] text-foreground lg:text-[2.5rem]">{m.vibeDocumentation()}</h1>
+		<main className="site-container pt-14 pb-24 lg:pt-20" dir={getTextDirection(locale)}>
+			<header className="border-b border-line pb-10">
+				<p className="eyebrow text-ink">01 / Documentation</p>
+				<h1 className="mt-4 max-w-[18ch] text-[clamp(2.75rem,7vw,4.5rem)] leading-[0.95] font-bold tracking-[-0.05em] text-ink text-balance">
+					{m.vibeDocumentation()}
+				</h1>
 			</header>
 
 			<div className="mt-10 flex flex-col gap-10 lg:flex-row lg:gap-14">
-				<nav className="flex shrink-0 flex-row flex-wrap gap-1 border-b border-border pb-4 lg:sticky lg:top-24 lg:h-fit lg:max-h-[calc(100dvh-8rem)] lg:w-44 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-s lg:pb-0 lg:ps-4">
-					{slugs.map((entry) => (
+				<nav className="flex shrink-0 flex-row flex-wrap gap-1 self-start rounded-none border border-line bg-metal p-2 shadow-hard-sm lg:sticky lg:top-24 lg:h-fit lg:max-h-[calc(100dvh-8rem)] lg:w-44 lg:flex-col lg:overflow-y-auto">
+					{slugs.map((entry, index) => (
 						<button
 							key={entry}
 							type="button"
@@ -60,16 +62,23 @@ export default function Docs() {
 								window.location.hash = entry
 							}}
 							className={cn(
-								'cursor-pointer rounded-full px-3 py-1.5 text-start text-[13px] transition-colors lg:rounded-md',
-								entry === slug ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
+								'flex cursor-pointer items-center gap-2 rounded-none border px-3 py-2 text-start text-[13px] transition-colors focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none',
+								entry === slug
+									? 'border-line bg-paper font-medium text-ink shadow-hard-sm'
+									: 'border-transparent text-muted-ink hover:border-line hover:bg-paper hover:text-ink',
 							)}>
+							<span aria-hidden className="font-mono text-[10px] tracking-[0.08em] text-muted-ink">
+								{String(index + 1).padStart(2, '0')}
+							</span>
 							{label[entry]()}
 						</button>
 					))}
 				</nav>
 
 				{/* An untranslated page stays English, so the article follows its own direction. */}
-				<div className="min-w-0 flex-1" dir={getTextDirection(shown.locale as Locale)}>
+				<div
+					className="min-w-0 flex-1 rounded-none border border-line bg-paper p-5 text-ink shadow-hard-sm sm:p-8"
+					dir={getTextDirection(shown.locale as Locale)}>
 					<DocViewer content={shown.markdown} />
 				</div>
 			</div>

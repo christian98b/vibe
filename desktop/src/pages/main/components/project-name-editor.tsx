@@ -107,7 +107,7 @@ export function ProjectNameEditor({
 					}
 				}}
 				aria-label={m.transcriptName()}
-				className="mb-8 block h-auto w-full border-0 bg-transparent p-0 font-sans text-base font-semibold tracking-tight text-foreground outline-none focus:outline-none focus:ring-0"
+				className="mb-8 block h-auto w-full rounded-none border border-line bg-paper px-2 py-1 font-sans text-lg font-semibold tracking-tight text-ink shadow-hard-sm outline-none transition-[border-color,box-shadow] duration-150 focus:border-signal focus:outline-none focus:ring-2 focus:ring-signal/25 motion-reduce:transition-none"
 			/>
 		)
 	}
@@ -124,7 +124,7 @@ export function ProjectNameEditor({
 				setDraft(name)
 				setEditing(true)
 			}}
-			className="mb-8 block max-w-full cursor-text truncate border-0 bg-transparent p-0 text-start font-sans text-base font-semibold tracking-tight text-foreground outline-none disabled:cursor-default">
+			className="mb-8 block max-w-full cursor-text truncate rounded-none border-0 bg-transparent p-0 text-start font-sans text-lg font-semibold tracking-tight text-ink outline-none disabled:cursor-default disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-paper">
 			<span ref={titleRef} className="truncate">
 				{name}
 			</span>

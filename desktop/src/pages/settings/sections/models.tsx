@@ -25,12 +25,12 @@ function CatalogRow({ onOpen }: { onOpen: () => void }) {
 		<button
 			type="button"
 			onClick={onOpen}
-			className="flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-4 px-4 py-2.5 text-start transition-colors hover:bg-accent/45">
+			className="flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-4 px-4 py-2.5 text-start transition-colors hover:bg-metal">
 			<div className="min-w-0 flex-1 space-y-0.5">
-				<div className="text-sm text-foreground">{m.modelCatalogTitle()}</div>
+				<div className="text-sm text-ink">{m.modelCatalogTitle()}</div>
 				{active ? (
 					<>
-						<div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+						<div className="flex items-center gap-1.5 text-xs text-muted-ink">
 							<span dir="ltr" className="truncate">
 								{active.name}
 							</span>
@@ -41,16 +41,16 @@ function CatalogRow({ onOpen }: { onOpen: () => void }) {
 							)}
 						</div>
 						<Progress
-							className="progress-aurora mt-1.5 h-1 bg-muted rtl:-scale-x-100"
+							className="progress-signal mt-1.5 h-1 bg-muted rtl:-scale-x-100"
 							value={active.progress ?? 0}
 							aria-label={m.downloadingModel()}
 						/>
 					</>
 				) : (
-					<p className="line-clamp-1 text-xs text-muted-foreground">{m.modelCatalogHint()}</p>
+					<p className="line-clamp-1 text-xs text-muted-ink">{m.modelCatalogHint()}</p>
 				)}
 			</div>
-			<ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+			<ChevronRight className="h-4 w-4 shrink-0 text-muted-ink rtl:rotate-180" />
 		</button>
 	)
 }
@@ -135,7 +135,7 @@ export function ModelsSection({ vm, onOpenCatalog, focusDownload, onDownloadFocu
 									{vm.models.map((model, index) => (
 										<SelectItem key={index} value={model.path}>
 											<span className="flex min-w-0 items-center gap-2">
-												<ModelGlyph name={model.name} className="shrink-0 text-muted-foreground" />
+												<ModelGlyph name={model.name} className="shrink-0 text-muted-ink" />
 												{/* Its own direction: a Latin name inside an RTL UI must lose its end to the ellipsis, not its start. */}
 												<span dir="auto" className="truncate">
 													{displayName(model)}

@@ -69,12 +69,10 @@ export function SidebarToggleButton() {
 					variant="ghost"
 					size="icon"
 					aria-label={hint ? m.updateAvailableOpenRecents() : m.toggleRecents()}
-					className="relative h-9 w-9 rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground [&_svg]:size-[18px]"
+					className="relative h-9 w-9 text-muted-ink transition-colors duration-150 hover:bg-metal hover:text-ink [&_svg]:size-[18px]"
 					onClick={() => window.dispatchEvent(new CustomEvent(TOGGLE_SIDEBAR_EVENT))}>
 					<PanelLeft strokeWidth={1.75} />
-					{hint && (
-						<span aria-hidden className="absolute end-1 top-1 h-2 w-2 rounded-full bg-primary ring-2 ring-background motion-safe:animate-pulse" />
-					)}
+					{hint && <span aria-hidden className="absolute end-1 top-1 h-2 w-2 rounded-full bg-signal ring-2 ring-paper motion-safe:animate-pulse" />}
 				</Button>
 			</TooltipTrigger>
 			<TooltipContent>{hint ? m.updateAvailableOpenRecents() : m.toggleRecents()}</TooltipContent>
@@ -133,7 +131,7 @@ export default function Layout({ children, sidebar, bottomBar }: LayoutProps) {
 			<div className="flex min-h-0 flex-1" style={{ direction: 'ltr' }}>
 				{sidebar}
 				<div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background" style={{ direction: getTextDirection() }}>
-					<header data-tauri-drag-region className="flex h-14 shrink-0 items-center justify-end gap-4 pe-4"></header>
+					<header data-tauri-drag-region className="flex h-14 shrink-0 items-center justify-end gap-4 border-b border-line pe-4"></header>
 					{/* Below the drag strip, so the titlebar and traffic lights stay put; above every page's content. */}
 					<UpdateBanner />
 					{/*

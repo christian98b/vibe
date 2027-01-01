@@ -15,7 +15,7 @@ const SelectTrigger = React.forwardRef<React.ElementRef<typeof SelectPrimitive.T
 		<SelectPrimitive.Trigger
 			ref={ref}
 			className={cn(
-				'flex h-11 w-full cursor-pointer items-center justify-between rounded-xl border border-input/60 bg-muted/40 px-3.5 py-2 text-sm shadow-xs ring-offset-background data-[placeholder]:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/80 focus:bg-card disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
+				'flex h-11 w-full cursor-pointer items-center justify-between rounded-none border border-input bg-card px-3.5 py-2 text-sm shadow-hard-sm ring-offset-background data-[placeholder]:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/80 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
 				className,
 			)}
 			{...props}>
@@ -54,7 +54,7 @@ const SelectContent = React.forwardRef<React.ElementRef<typeof SelectPrimitive.C
 			<SelectPrimitive.Content
 				ref={ref}
 				className={cn(
-					'relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-lg border border-border/70 bg-popover/95 text-popover-foreground shadow-md data-[state=open]:animate-in-smooth data-[state=closed]:animate-out-smooth origin-[--radix-select-content-transform-origin]',
+					'relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-none border border-border bg-popover text-popover-foreground shadow-hard data-[state=open]:animate-in-smooth data-[state=closed]:animate-out-smooth origin-[--radix-select-content-transform-origin]',
 					position === 'popper' &&
 						'data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 rtl:data-[side=left]:translate-x-1 data-[side=right]:translate-x-1 rtl:data-[side=right]:-translate-x-1 data-[side=top]:-translate-y-1',
 					className,
@@ -74,7 +74,13 @@ const SelectContent = React.forwardRef<React.ElementRef<typeof SelectPrimitive.C
 SelectContent.displayName = SelectPrimitive.Content.displayName
 
 const SelectLabel = React.forwardRef<React.ElementRef<typeof SelectPrimitive.Label>, React.ComponentPropsWithoutRef<typeof SelectPrimitive.Label>>(
-	({ className, ...props }, ref) => <SelectPrimitive.Label ref={ref} className={cn('py-1.5 ps-8 pe-2 text-sm font-semibold', className)} {...props} />,
+	({ className, ...props }, ref) => (
+		<SelectPrimitive.Label
+			ref={ref}
+			className={cn('py-1.5 ps-8 pe-2 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground', className)}
+			{...props}
+		/>
+	),
 )
 SelectLabel.displayName = SelectPrimitive.Label.displayName
 
@@ -83,7 +89,7 @@ const SelectItem = React.forwardRef<React.ElementRef<typeof SelectPrimitive.Item
 		<SelectPrimitive.Item
 			ref={ref}
 			className={cn(
-				'relative flex h-9 w-full cursor-pointer select-none items-center rounded-sm py-1.5 ps-8 pe-2 text-sm outline-none focus:bg-accent/75 focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed',
+				'relative flex h-9 w-full cursor-pointer select-none items-center rounded-none py-1.5 ps-8 pe-2 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed',
 				className,
 			)}
 			{...props}>
@@ -100,7 +106,7 @@ const SelectItem = React.forwardRef<React.ElementRef<typeof SelectPrimitive.Item
 SelectItem.displayName = SelectPrimitive.Item.displayName
 
 const SelectSeparator = React.forwardRef<React.ElementRef<typeof SelectPrimitive.Separator>, React.ComponentPropsWithoutRef<typeof SelectPrimitive.Separator>>(
-	({ className, ...props }, ref) => <SelectPrimitive.Separator ref={ref} className={cn('-mx-1 my-1 h-px bg-muted', className)} {...props} />,
+	({ className, ...props }, ref) => <SelectPrimitive.Separator ref={ref} className={cn('-mx-1 my-1 h-px bg-border', className)} {...props} />,
 )
 SelectSeparator.displayName = SelectPrimitive.Separator.displayName
 

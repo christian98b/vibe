@@ -161,8 +161,8 @@ export default function RecordingIndicatorWindow() {
 				role="status"
 				aria-label={m.recordingInProgress()}
 				className={cn(
-					'flex h-12 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-full border bg-zinc-950 ps-3.5 pe-2 text-sm font-medium text-zinc-50 shadow-[0_12px_35px_rgba(0,0,0,0.32),0_2px_8px_rgba(0,0,0,0.22)]',
-					warning ? 'border-amber-400/80 ring-2 ring-amber-400/45' : 'border-white/10',
+					'flex h-12 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-none border bg-zinc-950 ps-3.5 pe-2 text-sm font-medium text-zinc-50 shadow-hard',
+					warning ? 'border-amber-400/80 ring-2 ring-amber-400/45' : 'border-white/15',
 				)}>
 				<span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full bg-red-500 shadow-[0_0_0_4px_rgba(239,68,68,0.18)] motion-safe:animate-pulse" />
 				<span data-part="sources" className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
@@ -184,7 +184,7 @@ export default function RecordingIndicatorWindow() {
 					title={state.saving ? m.recordingSaving() : m.stopRecording()}
 					disabled={state.saving}
 					onClick={() => void stopRecording().catch(console.error)}
-					className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-red-500 text-white transition-colors duration-150 hover:bg-red-400 disabled:cursor-default disabled:opacity-60">
+					className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-none bg-red-500 text-white transition-colors duration-150 hover:bg-red-400 disabled:cursor-default disabled:opacity-60">
 					{state.saving ? (
 						<span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
 					) : (
@@ -197,7 +197,7 @@ export default function RecordingIndicatorWindow() {
 					aria-label={m.recordingIndicatorHide()}
 					title={m.recordingIndicatorHide()}
 					onClick={() => void hideRecordingIndicator().catch(console.error)}
-					className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-zinc-400 transition-colors duration-150 hover:bg-white/10 hover:text-zinc-50">
+					className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-none text-zinc-400 transition-colors duration-150 hover:bg-white/10 hover:text-zinc-50">
 					<X className="h-3.5 w-3.5" />
 				</button>
 				{/* The pill has no room for a sentence; a screen reader still gets one. */}

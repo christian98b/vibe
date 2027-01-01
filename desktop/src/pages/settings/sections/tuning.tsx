@@ -28,9 +28,13 @@ export function TuningSection({ vm, onOpenWhisper, onOpenAudio }: { vm: Settings
 				<ActionRow
 					label={
 						<span className="flex items-center gap-2">
-							<SlidersHorizontal className="h-4 w-4 text-muted-foreground" />
+							<SlidersHorizontal className="h-4 w-4 text-muted-ink" />
 							{m.whisperOptions()}
-							{customized && <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{m.tuningCustomized()}</span>}
+							{customized && (
+								<span className="rounded-none border border-line bg-metal px-1.5 py-0.5 font-mono text-[10px] tracking-[0.08em] text-muted-ink uppercase">
+									{m.tuningCustomized()}
+								</span>
+							)}
 						</span>
 					}
 					description={m.whisperOptionsInfo()}
@@ -41,7 +45,7 @@ export function TuningSection({ vm, onOpenWhisper, onOpenAudio }: { vm: Settings
 				<ActionRow
 					label={
 						<span className="flex items-center gap-2">
-							<AudioLines className="h-4 w-4 text-muted-foreground" />
+							<AudioLines className="h-4 w-4 text-muted-ink" />
 							{m.audioProcessing()}
 						</span>
 					}

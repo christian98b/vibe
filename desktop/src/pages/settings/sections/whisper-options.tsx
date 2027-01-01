@@ -9,7 +9,7 @@ import { ActionRow, SettingsField, SettingsGroup, SettingsNote, SettingsRow, row
 
 import { DEFAULT_MODEL_OPTIONS } from '~/providers/preference'
 
-const textareaClass = 'min-h-24 max-h-60 w-full resize-none overflow-y-auto rounded-lg bg-muted/40 text-sm'
+const textareaClass = 'min-h-24 max-h-60 w-full resize-none overflow-y-auto rounded-none bg-paper text-sm'
 
 export function WhisperOptionsSection({ vm }: { vm: SettingsViewModel }) {
 	const maxThreads = Math.max(1, navigator.hardwareConcurrency || 8)

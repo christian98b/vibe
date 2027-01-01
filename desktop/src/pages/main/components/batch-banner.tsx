@@ -20,15 +20,12 @@ export default function BatchBanner() {
 		const remaining = batch.total - batch.done
 		const minutes = batch.secondsPerFile != null ? Math.max(1, Math.round((remaining * batch.secondsPerFile) / 60)) : null
 		return (
-			<div className="mx-4 mt-3 flex items-center gap-3 rounded-xl border border-border bg-muted/50 px-3 py-2 text-[12px]">
-				<span className="font-medium text-foreground">{m.batchLabel()}</span>
-				<div className="h-1 flex-1 overflow-hidden rounded-full bg-muted-foreground/15">
-					<div
-						className="h-full rounded-full bg-primary/70 transition-[width] duration-300"
-						style={{ width: `${Math.max(2, (batch.done / batch.total) * 100)}%` }}
-					/>
+			<div className="mx-4 mt-3 flex items-center gap-3 border border-line bg-metal/50 px-3 py-2 text-[12px]">
+				<span className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink">{m.batchLabel()}</span>
+				<div className="h-1 flex-1 overflow-hidden bg-line">
+					<div className="signal-bar h-full transition-[width] duration-300" style={{ width: `${Math.max(2, (batch.done / batch.total) * 100)}%` }} />
 				</div>
-				<span className="text-muted-foreground tabular-nums">
+				<span className="font-mono text-[11px] text-muted-ink tabular-nums">
 					{m.batchProgress({ done: String(batch.done), total: String(batch.total) })}
 					{minutes != null && ` · ${m.batchTimeLeft({ minutes: String(minutes) })}`}
 				</span>
@@ -42,14 +39,14 @@ export default function BatchBanner() {
 	const exportedAny = summary.exported + summary.skipped + summary.fallback + summary.failed > 0
 
 	return (
-		<div className="mx-4 mt-3 rounded-xl border border-border bg-muted/50 px-3.5 py-3 text-[12px]">
+		<div className="mx-4 mt-3 border border-line bg-paper px-3.5 py-3 text-[12px] shadow-hard-sm">
 			<div className="flex items-start gap-3">
-				<span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success/15 text-success">
+				<span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center border border-success/40 bg-success/15 text-success">
 					<Check className="h-3 w-3" strokeWidth={2.6} />
 				</span>
 				<div className="min-w-0 flex-1">
-					<p className="font-medium text-foreground">{m.batchFinishedHeadline({ total: String(summary.total), minutes: String(minutes) })}</p>
-					<p className="mt-0.5 text-muted-foreground">
+					<p className="font-medium text-ink">{m.batchFinishedHeadline({ total: String(summary.total), minutes: String(minutes) })}</p>
+					<p className="mt-0.5 text-muted-ink">
 						{exportedAny
 							? [
 									m.batchCountExported({ count: String(summary.exported) }),
@@ -66,33 +63,29 @@ export default function BatchBanner() {
 								<button
 									type="button"
 									onClick={() => setDetails((value) => !value)}
-									className="cursor-pointer text-primary underline-offset-4 hover:underline">
+									className="cursor-pointer text-ink decoration-signal underline-offset-4 hover:underline">
 									{details ? m.batchHideDetails() : m.batchShowDetails()}
 								</button>
 							</>
 						)}
 					</p>
 					{details && (
-						<ul className="mt-2 space-y-1 text-muted-foreground">
+						<ul className="mt-2 space-y-1 text-muted-ink">
 							{summary.exceptions.map((item) => (
 								<li key={item.name} className="truncate">
-									<span className="text-foreground">{item.name}</span> · {item.detail}
+									<span className="text-ink">{item.name}</span> · {item.detail}
 								</li>
 							))}
 						</ul>
 					)}
 				</div>
 				{summary.folder && (
-					<Button size="sm" className="rounded-full" onClick={() => void openPath({ name: '', path: summary.folder! })}>
+					<Button size="sm" onClick={() => void openPath({ name: '', path: summary.folder! })}>
 						<FolderOpen className="h-3.5 w-3.5" />
 						{m.openFolder()}
 					</Button>
 				)}
-				<button
-					type="button"
-					onClick={queue.dismissBatchSummary}
-					aria-label={m.dismiss()}
-					className="cursor-pointer rounded-full p-1 text-muted-foreground hover:text-foreground">
+				<button type="button" onClick={queue.dismissBatchSummary} aria-label={m.dismiss()} className="cursor-pointer p-1 text-muted-ink hover:text-ink">
 					<X className="h-3.5 w-3.5" />
 				</button>
 			</div>

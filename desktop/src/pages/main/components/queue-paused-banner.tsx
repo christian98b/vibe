@@ -14,13 +14,13 @@ export default function QueuePausedBanner() {
 	const diskFull = queue.pause.reason === 'disk_full'
 
 	return (
-		<div role="alert" className="mx-4 mt-3 flex items-center gap-3 rounded-xl border border-destructive/35 bg-destructive/10 px-3.5 py-3 text-[12px]">
+		<div role="alert" className="mx-4 mt-3 flex items-center gap-3 border border-destructive/35 bg-destructive/10 px-3.5 py-3 text-[12px]">
 			<CircleAlert aria-hidden className="h-4 w-4 shrink-0 text-destructive" />
 			<div className="min-w-0 flex-1">
-				<p className="font-medium text-foreground">{diskFull ? m.queueDiskFullTitle() : m.queueBusyTitle()}</p>
-				<p className="mt-0.5 text-muted-foreground">{diskFull ? m.queueDiskFullBody() : m.queueBusyBody()}</p>
+				<p className="font-medium text-ink">{diskFull ? m.queueDiskFullTitle() : m.queueBusyTitle()}</p>
+				<p className="mt-0.5 text-muted-ink">{diskFull ? m.queueDiskFullBody() : m.queueBusyBody()}</p>
 			</div>
-			<Button size="sm" className="shrink-0 rounded-full" onClick={queue.resume}>
+			<Button size="sm" className="shrink-0" onClick={queue.resume}>
 				{m.queueContinue()}
 			</Button>
 		</div>

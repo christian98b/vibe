@@ -67,7 +67,7 @@ function LanguagePicker({ value, onSelect, locale }: { value: string; onSelect: 
 
 	return (
 		<div className="w-full sm:w-64">
-			<p className="mb-2 text-[13px] text-muted-foreground">{m.modelsLanguageLabel()}</p>
+			<p className="eyebrow mb-2 text-muted-ink">{m.modelsLanguageLabel()}</p>
 			<LanguageCombobox
 				value={value}
 				onSelect={onSelect}
@@ -105,25 +105,28 @@ function Details({ model, locale }: { model: Model; locale: string }) {
 		<Popover>
 			<PopoverTrigger
 				aria-label={`${m.modelsDetails()}: ${model.name}`}
-				className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring data-[state=open]:bg-muted data-[state=open]:text-foreground">
+				className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-none border border-transparent text-muted-ink transition-colors hover:border-line hover:bg-metal hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none data-[state=open]:border-line data-[state=open]:bg-metal data-[state=open]:text-ink">
 				<Info aria-hidden className="size-3.5" />
 			</PopoverTrigger>
-			<PopoverContent align="end" collisionPadding={16} className="w-auto min-w-52 max-w-[min(20rem,calc(100vw-2rem))] p-4 text-[13px] leading-6">
-				<p className="text-foreground">
+			<PopoverContent
+				align="end"
+				collisionPadding={16}
+				className="w-auto min-w-52 max-w-[min(20rem,calc(100vw-2rem))] rounded-none border-line bg-paper p-4 text-[13px] leading-6 text-ink shadow-hard">
+				<p className="text-ink">
 					<Credit model={model} />
 				</p>
-				<dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 text-muted-foreground">
+				<dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 text-muted-ink">
 					<dt>{m.modelsLicense()}</dt>
-					<dd className="text-end text-foreground">
+					<dd className="text-end text-ink">
 						<bdi dir="ltr">{model.license}</bdi>
 					</dd>
 					<dt>{m.modelsSize()}</dt>
-					<dd className="text-end text-foreground">
+					<dd className="text-end text-ink">
 						<bdi className="whitespace-nowrap">{formatSize(model.size, locale)}</bdi>
 					</dd>
 				</dl>
 				{model.minAppVersion && (
-					<p className="mt-2 border-t border-border pt-2 text-muted-foreground">
+					<p className="mt-2 border-t border-line pt-2 text-muted-ink">
 						<NeedsVersion version={model.minAppVersion} />
 					</p>
 				)}
@@ -140,7 +143,7 @@ function Credit({ model }: { model: Model }) {
 				target="_blank"
 				rel="noreferrer"
 				dir="ltr"
-				className="underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-foreground">
+				className="rounded-none text-ink underline decoration-line underline-offset-4 transition-colors hover:decoration-ink focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none">
 				{model.publisher.name}
 			</a>
 		</Slotted>
@@ -163,18 +166,18 @@ function Card({ model, top, locale }: { model: Model; top: boolean; locale: stri
 		<li
 			aria-labelledby={titleId}
 			className={cn(
-				'relative flex flex-col rounded-2xl border bg-card p-5 transition-[box-shadow,border-color] duration-150 hover:shadow-md',
-				top ? 'model-card-top border-foreground/20 shadow-sm' : 'border-border hover:border-foreground/15',
+				'relative flex flex-col rounded-none border bg-paper p-5 text-ink shadow-hard-sm transition-[box-shadow,border-color] duration-150 hover:shadow-hard',
+				top ? 'border-ink bg-metal shadow-hard-accent' : 'border-line hover:border-ink',
 			)}>
 			{/* Sits on the card's edge, so the titles of a row stay on one line with or without it. */}
 			{top && (
-				<span className="absolute start-5 top-0 -translate-y-1/2 rounded-full border border-foreground/20 bg-background px-2.5 py-0.5 text-[11px] font-medium leading-4 text-foreground">
+				<span className="absolute start-5 top-0 -translate-y-1/2 rounded-none border border-ink bg-signal px-2.5 py-0.5 font-mono text-[10px] font-medium leading-4 tracking-[0.08em] text-on-signal uppercase shadow-hard-sm">
 					{m.modelsTagRecommended()}
 				</span>
 			)}
 			<div className="flex items-start justify-between gap-2">
 				{/* Names are Latin: laid out left to right, but still hugging the card's reading edge. */}
-				<h3 id={titleId} className="min-w-0 text-start text-[17px] font-semibold leading-6 tracking-[-0.02em] text-foreground">
+				<h3 id={titleId} className="min-w-0 text-start text-[17px] font-semibold leading-6 tracking-[-0.02em] text-ink">
 					<bdi dir="ltr">{model.name}</bdi>
 				</h3>
 				<Details model={model} locale={locale} />
@@ -183,10 +186,10 @@ function Card({ model, top, locale }: { model: Model; top: boolean; locale: stri
 			<p
 				lang={description.locale}
 				dir={getTextDirection(description.locale as Locale)}
-				className="model-description mt-1.5 text-[14px] leading-6 text-muted-foreground">
+				className="model-description mt-1.5 text-[14px] leading-6 text-muted-ink">
 				{description.text}
 			</p>
-			<ul className="model-meta mt-3 flex flex-wrap items-baseline gap-x-4 overflow-x-clip text-[13px] leading-6 text-muted-foreground">
+			<ul className="model-meta mt-3 flex flex-wrap items-baseline gap-x-4 overflow-x-clip text-[13px] leading-6 text-muted-ink">
 				<li>
 					<Credit model={model} />
 				</li>
@@ -195,16 +198,16 @@ function Card({ model, top, locale }: { model: Model; top: boolean; locale: stri
 				</li>
 			</ul>
 			{needsNewerApp(model, latestVersion) && (
-				<p className="text-[13px] leading-6 text-muted-foreground">
+				<p className="text-[13px] leading-6 text-muted-ink">
 					<NeedsVersion version={model.minAppVersion!} />
 				</p>
 			)}
 			<div className="mt-auto pt-4">
-				<div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+				<div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
 					<a
 						href={deepLink(model.url)}
 						aria-label={`${m.modelsOpenInVibe()}: ${model.name}`}
-						className={buttonVariants({ size: 'sm', variant: top ? 'default' : 'secondary' })}>
+						className={buttonVariants({ size: 'sm', variant: top ? 'default' : 'secondary', className: 'rounded-none shadow-hard-sm' })}>
 						{m.modelsOpenInVibe()}
 					</a>
 					<CopyButton text={model.url} label={m.modelsCopyLink()} copiedLabel={m.modelsCopied()} ariaLabel={`${m.modelsCopyLink()}: ${model.name}`} />
@@ -244,12 +247,14 @@ export default function Models() {
 	}
 
 	return (
-		<main className="mx-auto w-full max-w-[1065px] px-5 pb-24 pt-14 lg:pt-20" dir={getTextDirection(locale)}>
-			<header className="flex flex-col gap-8 sm:flex-row sm:items-end sm:justify-between">
+		<main className="site-container pt-14 pb-24 lg:pt-20" dir={getTextDirection(locale)}>
+			<header className="flex flex-col gap-8 border-b border-line pb-10 sm:flex-row sm:items-end sm:justify-between">
 				<div>
-					<p className="eyebrow">{m.models()}</p>
-					<h1 className="mt-4 text-[2rem] font-semibold leading-[1.08] tracking-[-0.03em] text-foreground lg:text-[2.5rem]">{m.modelsTitle()}</h1>
-					<p className="mt-4 max-w-[46ch] text-[15px] leading-7 text-muted-foreground">{m.modelsLead()}</p>
+					<p className="eyebrow text-ink">01 / {m.models()}</p>
+					<h1 className="mt-4 max-w-[18ch] text-[clamp(2.75rem,7vw,4.5rem)] leading-[0.95] font-bold tracking-[-0.05em] text-ink text-balance">
+						{m.modelsTitle()}
+					</h1>
+					<p className="mt-4 max-w-[46ch] text-[15px] leading-7 text-muted-ink">{m.modelsLead()}</p>
 				</div>
 				<LanguagePicker value={language} onSelect={choose} locale={locale} />
 			</header>
@@ -258,17 +263,19 @@ export default function Models() {
 				<Group list={first} top={top} locale={locale} />
 				{rest.length > 0 && (
 					<>
-						<h2 className="eyebrow mb-5 mt-12 flex items-center gap-4 after:h-px after:flex-1 after:bg-border after:content-['']">
-							{divider === 'every' ? m.modelsEveryLanguage() : m.modelsSpecificLanguages()}
+						<h2 className="eyebrow mt-12 mb-5 flex items-center gap-4 text-ink after:h-px after:flex-1 after:bg-line after:content-['']">
+							02 / {divider === 'every' ? m.modelsEveryLanguage() : m.modelsSpecificLanguages()}
 						</h2>
 						<Group list={rest} top={top} locale={locale} />
 					</>
 				)}
 			</div>
 
-			<p className="mt-10 max-w-[68ch] text-[13px] leading-6 text-muted-foreground">
+			<p className="mt-10 max-w-[68ch] rounded-none border border-line bg-metal p-4 text-[13px] leading-6 text-muted-ink shadow-hard-sm">
 				{m.modelsNoApp()}{' '}
-				<Link to="/" className="underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-foreground">
+				<Link
+					to="/"
+					className="rounded-none text-ink underline decoration-line underline-offset-4 transition-colors hover:decoration-ink focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none">
 					{m.download()}
 				</Link>
 			</p>

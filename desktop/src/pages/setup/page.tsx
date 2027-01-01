@@ -16,38 +16,38 @@ function App() {
 				initial={{ opacity: 0, y: 8 }}
 				animate={{ opacity: 1, y: 0 }}
 				transition={{ duration: 0.22, ease: 'easeOut' }}
-				className="w-full max-w-lg text-center">
+				className="w-full max-w-lg rounded-none border border-line bg-paper p-8 text-center shadow-hard">
 				<p className="eyebrow">{m.setup({ defaultValue: 'Setup' })}</p>
 				<h1 className="mt-4 text-balance text-[28px] font-semibold leading-[1.1] tracking-[-0.03em] md:text-[36px]">{m.downloadingModel()}</h1>
 
 				<div className="mt-9 flex flex-col items-center gap-4">
 					{vm.downloadProgress > 0 && (
 						<>
-							<Progress className="progress-aurora h-1.5 w-full max-w-sm bg-muted" value={vm.downloadProgress} />
-							<div className="flex items-center gap-3 text-[13px] text-muted-foreground">
+							<Progress className="progress-signal h-1.5 w-full max-w-sm bg-muted" value={vm.downloadProgress} />
+							<div className="flex items-center gap-3 text-[13px] text-muted-ink">
 								<span dir="ltr" className="tabular-nums">
 									{Math.round(vm.downloadProgress)}%
 								</span>
 								{!vm?.location?.state?.downloadURL && !vm.interrupted && !vm.stalled && (
 									<>
-										<span className="h-1 w-1 rounded-full bg-border" />
+										<span className="h-1 w-1 bg-line" />
 										<span>{m.thisHappensOnce()}</span>
 									</>
 								)}
 							</div>
 						</>
 					)}
-					{(vm.downloadProgress === 0 || vm.isOnline === null) && !vm.interrupted && <Spinner className="h-6 w-6 text-muted-foreground" />}
+					{(vm.downloadProgress === 0 || vm.isOnline === null) && !vm.interrupted && <Spinner className="h-6 w-6 text-muted-ink" />}
 					{/* The backend is retrying by itself: the bar stays where it was. */}
 					{vm.stalled && !vm.interrupted && (
-						<p role="status" className="text-[13px] text-muted-foreground">
+						<p role="status" className="text-[13px] text-muted-ink">
 							{m.downloadResuming({ percent: String(Math.round(vm.downloadProgress)) })}
 						</p>
 					)}
 					{vm.interrupted && (
-						<div role="alert" className="flex items-center gap-3 text-[13px] text-foreground">
+						<div role="alert" className="flex items-center gap-3 text-[13px] text-ink">
 							<span>{m.downloadConnectionLost()}</span>
-							<Button size="sm" className="rounded-full px-4" onClick={vm.downloadIfOnline}>
+							<Button size="sm" className="rounded-none px-4" onClick={vm.downloadIfOnline}>
 								{m.downloadRetry()}
 							</Button>
 						</div>
@@ -59,7 +59,7 @@ function App() {
 						<Button
 							variant="ghost"
 							size="sm"
-							className="mt-8 rounded-full px-4 text-[13px] font-medium text-muted-foreground hover:text-foreground"
+							className="mt-8 rounded-none px-4 text-[13px] font-medium text-muted-ink hover:text-ink"
 							onClick={vm.cancelSetup}>
 							{m.cancel()}
 						</Button>
@@ -69,14 +69,14 @@ function App() {
 			</motion.div>
 
 			<Dialog open={vm.isOnline === false}>
-				<DialogContent className="rounded-2xl">
+				<DialogContent>
 					<h2 className="text-center text-[22px] font-semibold tracking-[-0.03em]">{m.noConnection()}</h2>
-					<p className="mt-2 text-center text-[13px] leading-relaxed text-muted-foreground">{m.infoManualDownload()}</p>
+					<p className="mt-2 text-center text-[13px] leading-relaxed text-muted-ink">{m.infoManualDownload()}</p>
 					<div className="mt-6 flex flex-col justify-center gap-2">
-						<Button className="rounded-full" onClick={vm.downloadIfOnline}>
+						<Button className="rounded-none" onClick={vm.downloadIfOnline}>
 							{m.tryAgain()}
 						</Button>
-						<Button variant="ghost" size="sm" className="rounded-full text-muted-foreground hover:text-foreground" onClick={vm.cancelSetup}>
+						<Button variant="ghost" size="sm" className="rounded-none text-muted-ink hover:text-ink" onClick={vm.cancelSetup}>
 							{m.iPreferManualSetup()}
 						</Button>
 					</div>

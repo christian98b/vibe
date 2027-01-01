@@ -6,7 +6,7 @@ export function Highlight({ text, query }: { text: string; query: string }) {
 		<>
 			{parts.map((part, index) =>
 				part.toLowerCase() === query.toLowerCase() ? (
-					<mark key={index} className="rounded bg-primary/20 text-foreground">
+					<mark key={index} className="rounded-none bg-signal/25 text-ink">
 						{part}
 					</mark>
 				) : (

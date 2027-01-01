@@ -25,10 +25,10 @@ export default function DictationPromo() {
 			<button
 				type="button"
 				onClick={() => openSettingsSection('dictation')}
-				className="flex w-full items-center gap-2 rounded-lg border border-dashed border-border/70 bg-muted/30 px-4 py-2.5 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/50">
+				className="flex w-full items-center gap-2 rounded-none border border-dashed border-line bg-paper px-4 py-2.5 text-left text-sm text-muted-ink transition-colors hover:bg-metal">
 				<Mic className="h-4 w-4 shrink-0" />
 				<span>{m.globalDictationPromoShort()}</span>
-				<span className="ml-auto text-xs text-muted-foreground/70">{m.setup()} →</span>
+				<span className="ml-auto text-xs text-muted-ink">{m.setup()} →</span>
 			</button>
 		)
 	}
@@ -37,18 +37,18 @@ export default function DictationPromo() {
 		<button
 			type="button"
 			onClick={() => openSettingsSection('dictation')}
-			className="flex w-full items-center gap-2 rounded-lg border border-primary/30 bg-primary/[0.03] px-4 py-2.5 text-left text-sm transition-colors hover:bg-primary/[0.06]">
-			<Mic className="h-4 w-4 shrink-0" />
+			className="flex w-full items-center gap-2 rounded-none border border-line bg-paper px-4 py-2.5 text-left text-sm shadow-hard-sm transition-colors hover:bg-metal">
+			<Mic className="h-4 w-4 shrink-0 text-ink" />
 			<span className="font-medium">{m.globalDictation()}</span>
 			<div className="ml-auto flex items-center gap-1.5">
 				{shortcutKeys.map((key, i) => (
 					<kbd
 						key={i}
-						className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-border/80 bg-background/70 px-1.5 font-mono text-[11px] font-medium text-foreground/80 shadow-[0_1px_0_1px_rgba(0,0,0,0.04)]">
+						className="inline-flex h-6 min-w-6 items-center justify-center rounded-none border border-line bg-paper px-1.5 font-mono text-[11px] font-medium text-ink shadow-hard-sm">
 						{key}
 					</kbd>
 				))}
-				<Settings2 className="ml-1 h-3.5 w-3.5 text-muted-foreground/70" />
+				<Settings2 className="ml-1 h-3.5 w-3.5 text-muted-ink" />
 			</div>
 		</button>
 	)

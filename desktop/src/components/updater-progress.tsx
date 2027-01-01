@@ -30,7 +30,7 @@ export default function UpdateProgress() {
 				<div className="flex justify-center">
 					<Progress
 						value={updateProgressValue(state)}
-						className={`progress-aurora h-1.5 w-56 bg-muted [&>*]:duration-500 [&>*]:ease-linear ${installing ? 'motion-safe:animate-pulse' : ''}`}
+						className={`progress-signal h-1.5 w-56 bg-metal [&>*]:duration-500 [&>*]:ease-linear ${installing ? 'motion-safe:animate-pulse' : ''}`}
 					/>
 				</div>
 			</DialogContent>

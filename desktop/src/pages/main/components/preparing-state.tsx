@@ -85,11 +85,11 @@ export default function PreparingState({ job }: { job: Job }) {
 										transition={{ duration: 0.18, ease: 'easeOut' }}
 										className="flex items-center justify-center">
 										{done ? (
-											<Check className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={2.5} />
+											<Check className="h-3.5 w-3.5 text-muted-ink" strokeWidth={2.5} />
 										) : running ? (
-											<span className="aurora-orb block h-3.5 w-3.5 rounded-full" />
+											<span className="signal-pulse block h-3.5 w-3.5 rounded-full" />
 										) : (
-											<span className="block h-1.5 w-1.5 rounded-full bg-muted-foreground/35" />
+											<span className="block h-1.5 w-1.5 rounded-full bg-muted-ink/35" />
 										)}
 									</motion.span>
 								</AnimatePresence>
@@ -98,7 +98,7 @@ export default function PreparingState({ job }: { job: Job }) {
 								dir={dir}
 								className={cn(
 									'text-sm transition-colors duration-300',
-									running ? 'shimmer-text font-medium' : done ? 'text-muted-foreground' : 'text-muted-foreground/55',
+									running ? 'font-medium text-ink' : done ? 'text-muted-ink' : 'text-muted-ink/55',
 								)}>
 								{running ? label : restingLabel(label)}
 							</span>
@@ -108,9 +108,9 @@ export default function PreparingState({ job }: { job: Job }) {
 			</ol>
 
 			<div className="mt-5 space-y-3" aria-hidden>
-				<div className="aurora-sheen h-3 w-[92%] rounded-full" />
-				<div className="aurora-sheen h-3 w-[78%] rounded-full [animation-delay:160ms]" />
-				<div className="aurora-sheen h-3 w-[54%] rounded-full [animation-delay:320ms]" />
+				<div className="signal-sheen h-3 w-[92%]" />
+				<div className="signal-sheen h-3 w-[78%] [animation-delay:160ms]" />
+				<div className="signal-sheen h-3 w-[54%] [animation-delay:320ms]" />
 			</div>
 
 			<AnimatePresence>

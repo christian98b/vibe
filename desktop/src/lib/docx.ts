@@ -1,4 +1,4 @@
-import { AlignmentType, Document, HeadingLevel, Packer, Paragraph, TextRun } from 'docx'
+import { AlignmentType, BorderStyle, Document, HeadingLevel, Packer, Paragraph, TextRun } from 'docx'
 import { formatDuration } from '~/components/html-view'
 import { speakerName, type Segment, type SpeakerNames } from './transcript'
 
@@ -25,9 +25,10 @@ const HEADING_SIZE = 26
 const BODY_SIZE = 22
 const METADATA_SIZE = 18
 
-const INK = '1A1C1F'
-const MUTED = '6E6E6E'
-const ACCENT = '1D4ED8'
+const INK = '191919'
+const MUTED = '5F5F59'
+const SIGNAL = 'FF5A36'
+const LINE_COLOR = 'C8C8C0'
 
 /** Twips: 20 per point, so a line of 1.15 at 11pt is 276. */
 const LINE = 276
@@ -56,6 +57,7 @@ export async function toDocx(title: string, segments: Segment[], direction: 'rtl
 			heading: HeadingLevel.HEADING_1,
 			alignment,
 			bidirectional: isRtl,
+			border: { bottom: { style: BorderStyle.SINGLE, color: LINE_COLOR, size: 4, space: 4 } },
 			spacing: { before: SECTION_GAP, after: 120 },
 			children: [new TextRun({ text, bold: true, size: HEADING_SIZE, color: INK, rightToLeft: isRtl })],
 		})
@@ -106,10 +108,11 @@ export async function toDocx(title: string, segments: Segment[], direction: 'rtl
 			{
 				children: [
 					new Paragraph({
-						alignment: AlignmentType.CENTER,
+						alignment,
 						bidirectional: isRtl,
+						border: { bottom: { style: BorderStyle.SINGLE, color: SIGNAL, size: 12, space: 8 } },
 						spacing: { after: SECTION_GAP },
-						children: [new TextRun({ text: title, bold: true, size: TITLE_SIZE, color: ACCENT, rightToLeft: isRtl })],
+						children: [new TextRun({ text: title, bold: true, size: TITLE_SIZE, color: INK, rightToLeft: isRtl })],
 					}),
 					...(includeTranscript ? [...(content === 'both' ? [heading(options.transcriptLabel ?? 'Transcript')] : []), ...paragraphs] : []),
 					...(includeSummary

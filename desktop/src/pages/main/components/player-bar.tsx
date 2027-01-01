@@ -236,15 +236,15 @@ export default function PlayerBar({ job }: { job: Job }) {
 			initial={{ opacity: 0, y: 12 }}
 			animate={{ opacity: 1, y: 0 }}
 			transition={{ duration: 0.2, ease: 'easeOut' }}
-			className="sticky bottom-0 z-10 flex h-16 shrink-0 items-center gap-4 border-t border-border bg-background/85 px-4 backdrop-blur-md">
+			className="sticky bottom-0 z-10 flex h-16 shrink-0 items-center gap-4 border-t border-line bg-paper px-4 text-ink">
 			<div className="hidden min-w-0 basis-[150px] flex-col justify-center sm:flex">
-				<div className="truncate text-[13px] font-medium text-foreground">{job.name}</div>
+				<div className="truncate text-[13px] font-medium text-ink">{job.name}</div>
 				<Tooltip>
 					<TooltipTrigger asChild>
 						<button
 							type="button"
 							onClick={() => void revealInFolder()}
-							className="cursor-pointer truncate text-start text-[12px] text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/80">
+							className="cursor-pointer truncate rounded-none text-start text-[12px] text-muted-ink transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal">
 							{sourcePath}
 						</button>
 					</TooltipTrigger>
@@ -258,11 +258,11 @@ export default function PlayerBar({ job }: { job: Job }) {
 					size="icon"
 					onClick={toggle}
 					aria-label={playing ? m.pause() : m.play()}
-					className="h-9 w-9 shrink-0 rounded-full bg-primary text-primary-foreground hover:bg-primary/90">
+					className="h-9 w-9 shrink-0 rounded-full bg-signal text-on-signal shadow-hard-sm hover:bg-signal/90 hover:text-on-signal">
 					{playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
 				</Button>
 
-				<span className="w-10 shrink-0 text-end font-mono text-[11px] tabular-nums text-muted-foreground">{formatTime(currentTime)}</span>
+				<span className="w-10 shrink-0 text-end font-mono text-[10px] tracking-[0.08em] tabular-nums text-muted-ink">{formatTime(currentTime)}</span>
 
 				<div
 					ref={trackRef}
@@ -299,27 +299,32 @@ export default function PlayerBar({ job }: { job: Job }) {
 						}
 					}}
 					className={cn(
-						'group relative flex h-6 min-w-0 flex-1 touch-none items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/80',
+						'group relative flex h-6 min-w-0 flex-1 touch-none items-center rounded-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal',
 						seekable ? 'cursor-pointer' : 'cursor-default opacity-60',
 					)}>
-					<div className="h-1 w-full overflow-hidden rounded-full bg-muted">
-						<div className="h-full rounded-full bg-foreground" style={{ width: `${progress * 100}%` }} />
+					<div className="h-1 w-full overflow-hidden rounded-none border border-line bg-metal">
+						<div className="signal-bar h-full rounded-none" style={{ width: `${progress * 100}%` }} />
 					</div>
 					<div
 						aria-hidden
-						className="pointer-events-none absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+						className="pointer-events-none absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-signal opacity-0 shadow-hard-sm transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
 						style={{ left: `${progress * 100}%` }}
 					/>
 				</div>
 
-				<span className="w-10 shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">{formatTime(duration)}</span>
+				<span className="w-10 shrink-0 font-mono text-[10px] tracking-[0.08em] tabular-nums text-muted-ink">{formatTime(duration)}</span>
 			</div>
 
 			<PlaybackRateButton playbackRate={playbackRate} onCycle={cyclePlaybackRate} />
 
 			<Tooltip>
 				<TooltipTrigger asChild>
-					<Button variant="ghost" size="iconSm" onClick={() => void saveACopy()} aria-label={m.save()} className="shrink-0 rounded-full">
+					<Button
+						variant="ghost"
+						size="iconSm"
+						onClick={() => void saveACopy()}
+						aria-label={m.save()}
+						className="shrink-0 rounded-none border border-line bg-paper text-ink hover:bg-metal">
 						<Download className="h-4 w-4" />
 					</Button>
 				</TooltipTrigger>

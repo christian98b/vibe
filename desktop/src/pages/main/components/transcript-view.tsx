@@ -297,9 +297,9 @@ export default function TranscriptView({
 	if (tab === 'summary') return <SummaryView job={job} options={options} />
 
 	return (
-		<div className="relative h-full min-h-0">
-			<div ref={scrollRef} onScroll={onScroll} className="transcript-editor h-full min-h-0 overflow-x-hidden overflow-y-auto">
-				<div dir={preference.textAreaDirection} className="mx-auto w-full max-w-[86ch] px-8 py-10 xl:max-w-[96ch]">
+		<div className="relative h-full min-h-0 bg-paper text-ink">
+			<div ref={scrollRef} onScroll={onScroll} className="transcript-editor h-full min-h-0 overflow-x-hidden overflow-y-auto bg-paper text-ink">
+				<div dir={preference.textAreaDirection} className="mx-auto w-full max-w-[86ch] px-8 py-10 text-ink xl:max-w-[96ch]">
 					<ProjectNameEditor
 						name={job.name}
 						disabled={job.status === 'queued' || job.status === 'running'}
@@ -316,18 +316,18 @@ export default function TranscriptView({
 							) : (
 								<div
 									dir={interfaceDirection}
-									className="flex w-full max-w-md flex-col items-center rounded-2xl border border-border/60 bg-card/55 px-8 py-10 text-center shadow-xs">
-									<div className="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+									className="flex w-full max-w-md flex-col items-center rounded-none border border-line bg-paper px-8 py-10 text-center shadow-hard-sm">
+									<div className="mb-4 flex h-11 w-11 items-center justify-center rounded-none border border-line bg-metal text-ink">
 										<AudioLines className="h-5 w-5" />
 									</div>
-									<h2 className="text-base font-semibold text-foreground">{m.recordingReady()}</h2>
-									<p className="mt-1.5 max-w-sm text-sm leading-6 text-muted-foreground">{m.recordingReadyInfo()}</p>
+									<h2 className="text-base font-semibold text-ink">{m.recordingReady()}</h2>
+									<p className="mt-1.5 max-w-sm text-sm leading-6 text-muted-ink">{m.recordingReadyInfo()}</p>
 									<div className="mt-5">
 										<QuietRow />
 									</div>
 									<Button
 										type="button"
-										className="mt-3 min-w-32"
+										className="mt-3 min-w-32 rounded-none bg-signal text-on-signal shadow-hard-accent hover:bg-signal/90 hover:text-on-signal"
 										disabled={!preference.modelPath}
 										onClick={() => queue.transcribeJob(job.id)}>
 										<AudioLines className="h-4 w-4" />
@@ -339,7 +339,7 @@ export default function TranscriptView({
 					) : visible.length === 0 && !query && isPreparing(job) ? (
 						<PreparingState job={job} />
 					) : visible.length === 0 ? (
-						<p className="text-sm text-muted-foreground">
+						<p className="text-sm text-muted-ink">
 							{query ? m.noMatchingLines() : running ? m.transcriptWillDisplayedShortly() : job.status === 'queued' ? m.loading() : ''}
 						</p>
 					) : null}
@@ -377,7 +377,7 @@ export default function TranscriptView({
 						})}
 					</div>
 
-					{running && !isPreparing(job) && <div className={cn('mt-8 h-4 w-24 animate-pulse rounded-full bg-muted')} />}
+					{running && !isPreparing(job) && <div className="signal-sheen mt-8 h-1 w-24" />}
 				</div>
 			</div>
 
@@ -392,8 +392,8 @@ export default function TranscriptView({
 						exit={{ opacity: 0, y: 6 }}
 						transition={{ duration: 0.2, ease: 'easeOut' }}
 						onClick={jumpToPlaying}
-						className="absolute bottom-4 left-1/2 flex -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card/95 px-3 py-1.5 text-[12px] font-medium text-foreground shadow-sm backdrop-blur transition-colors duration-150 hover:bg-muted">
-						<ArrowDownToLine className="h-3.5 w-3.5 text-muted-foreground" />
+						className="absolute bottom-4 left-1/2 flex -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-none border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-ink shadow-hard-sm transition-colors duration-150 hover:bg-metal">
+						<ArrowDownToLine className="h-3.5 w-3.5 text-muted-ink" />
 						{m.jumpToPlaying()}
 					</motion.button>
 				)}

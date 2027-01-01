@@ -10,7 +10,7 @@ interface AppMenuProps {
 	onClickSettings: (scrollTo?: string) => void
 }
 
-const iconButtonClassName = 'h-9 w-9 rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground [&_svg]:size-[18px]'
+const iconButtonClassName = 'h-9 w-9 text-muted-ink transition-colors duration-150 hover:bg-metal hover:text-ink [&_svg]:size-[18px]'
 
 export default function AppMenu({ availableUpdate, updateApp, onClickSettings }: AppMenuProps) {
 	return (
@@ -18,7 +18,12 @@ export default function AppMenu({ availableUpdate, updateApp, onClickSettings }:
 			{availableUpdate && (
 				<Tooltip>
 					<TooltipTrigger asChild>
-						<Button variant="ghost" size="icon" className={`${iconButtonClassName} relative`} aria-label={m.updateVersion()} onClick={() => updateApp()}>
+						<Button
+							variant="ghost"
+							size="icon"
+							className={`${iconButtonClassName} relative`}
+							aria-label={m.updateVersion()}
+							onClick={() => updateApp()}>
 							<RefreshCcw strokeWidth={1.75} />
 							<IndicatorIcon className="absolute right-1.5 top-1.5 h-2 w-2" />
 						</Button>

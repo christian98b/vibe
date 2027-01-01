@@ -47,7 +47,7 @@ export default function RecordingBar() {
 			<div
 				role="status"
 				aria-label={m.recordingInProgress()}
-				className="pointer-events-auto flex h-9 items-center gap-2.5 rounded-full border border-border bg-card/95 ps-3 pe-1 text-[12px] font-medium text-foreground shadow-md backdrop-blur">
+				className="pointer-events-auto flex h-9 items-center gap-2.5 border border-line bg-paper ps-3 pe-1 text-[12px] font-medium text-ink shadow-hard">
 				<span aria-hidden className="h-2 w-2 rounded-full bg-red-500 motion-safe:animate-pulse" />
 				<span dir="ltr" className="font-mono tabular-nums">
 					{formatElapsed(seconds)}
@@ -57,7 +57,7 @@ export default function RecordingBar() {
 					type="button"
 					onClick={() => void controller.stop()}
 					disabled={saving}
-					className="flex h-7 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-3 text-primary-foreground transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/80 disabled:cursor-default disabled:opacity-60">
+					className="flex h-7 cursor-pointer items-center gap-1.5 bg-signal px-3 text-on-signal transition-colors duration-150 hover:bg-signal/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/80 disabled:cursor-default disabled:opacity-60">
 					{saving ? <Spinner className="h-3 w-3" /> : <Square className="h-2.5 w-2.5 fill-current" />}
 					{saving ? m.recordingSaving() : m.stopRecording()}
 				</button>

@@ -15,8 +15,8 @@ export default function UpdateBanner() {
 
 	const ready = banner.kind === 'ready'
 	return (
-		<div role="status" className="mx-4 mb-2 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-border bg-muted/40 px-3 py-1.5 text-[13px]">
-			<span className="min-w-0 flex-1 text-foreground">
+		<div role="status" className="mx-4 mb-2 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border border-line bg-metal/40 px-3 py-1.5 text-[13px]">
+			<span className="min-w-0 flex-1 text-ink">
 				{ready ? m.updateReadyBanner({ version: banner.version }) : m.updateAvailableBanner({ version: banner.version })}
 			</span>
 			<div className="flex shrink-0 items-center gap-1.5">

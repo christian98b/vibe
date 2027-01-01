@@ -61,9 +61,9 @@ function CatalogLanguagePicker({ catalog, locale }: { catalog: ModelCatalogViewM
 	)
 }
 
-const actionClass = 'h-8 min-w-[76px] shrink-0 rounded-full px-4 text-[13px]'
-/** A filled neutral button: `secondary` is nearly the card colour in the dark theme, so it would vanish here. */
-const secondaryActionClass = 'bg-foreground/[0.08] text-foreground shadow-none hover:bg-foreground/[0.14] dark:bg-foreground/[0.12] dark:hover:bg-foreground/20'
+const actionClass = 'h-8 min-w-[76px] shrink-0 rounded-none px-4 text-[13px]'
+/** A filled neutral button: Metal fill with a Line border and hard shadow, so it reads on the Paper row in both themes. */
+const secondaryActionClass = 'border border-line bg-metal text-ink shadow-hard-sm hover:bg-metal/70'
 
 interface RowProps {
 	model: CatalogModel
@@ -84,8 +84,8 @@ function Publisher({ model, quiet }: { model: CatalogModel; quiet?: boolean }) {
 						type="button"
 						onClick={() => openUrl(url)}
 						className={cn(
-							'cursor-pointer rounded-sm underline-offset-[3px] hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/80',
-							!quiet && 'underline decoration-border',
+							'cursor-pointer rounded-none underline-offset-[3px] hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/80',
+							!quiet && 'underline decoration-line',
 						)}>
 						{name}
 					</button>
@@ -102,7 +102,7 @@ function Description({ model, locale, className }: RowProps & { className?: stri
 	const description = describeModel(model, locale)
 	// Aligned with the UI, laid out in the direction of the text itself: English falls back into RTL locales.
 	return (
-		<p dir={description.dir} className={cn('text-muted-foreground [text-align:match-parent]', className)}>
+		<p dir={description.dir} className={cn('text-muted-ink [text-align:match-parent]', className)}>
 			{description.text}
 		</p>
 	)
@@ -116,30 +116,30 @@ function Details({ model, catalog, locale }: RowProps) {
 				<button
 					type="button"
 					aria-label={m.modelCatalogDetails()}
-					className="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/80 data-[state=open]:text-foreground">
+					className="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-none text-muted-ink transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/80 data-[state=open]:text-ink">
 					<Info className="h-3.5 w-3.5" />
 				</button>
 			</PopoverTrigger>
-			<PopoverContent align="start" className="w-72 space-y-3 rounded-2xl p-4">
+			<PopoverContent align="start" className="w-72 space-y-3 rounded-none p-4">
 				<div className="space-y-1">
 					<p dir="ltr" className="text-sm font-medium [text-align:match-parent]">
 						{model.name}
 					</p>
 					<Description model={model} catalog={catalog} locale={locale} className="text-xs leading-relaxed" />
 				</div>
-				<dl className="space-y-1.5 border-t border-border/50 pt-3 text-xs">
-					<div className="text-muted-foreground">
+				<dl className="space-y-1.5 border-t border-line pt-3 text-xs">
+					<div className="text-muted-ink">
 						<Publisher model={model} />
 					</div>
 					{model.license && (
 						<div className="flex justify-between gap-4">
-							<dt className="text-muted-foreground">{m.modelCatalogLicense()}</dt>
+							<dt className="text-muted-ink">{m.modelCatalogLicense()}</dt>
 							<dd dir="ltr">{model.license}</dd>
 						</div>
 					)}
 					{model.size && (
 						<div className="flex justify-between gap-4">
-							<dt className="text-muted-foreground">{m.modelCatalogSize()}</dt>
+							<dt className="text-muted-ink">{m.modelCatalogSize()}</dt>
 							<dd>
 								<bdi>{formatModelSize(model.size, locale)}</bdi>
 							</dd>
@@ -158,7 +158,7 @@ function InstallAction({ model, catalog, primary }: Omit<RowProps, 'locale'> & {
 		return (
 			<div className="flex shrink-0 items-center gap-2.5">
 				{progress != null && (
-					<span dir="ltr" className="text-xs tabular-nums text-muted-foreground">
+					<span dir="ltr" className="text-xs tabular-nums text-muted-ink">
 						{Math.round(progress)}%
 					</span>
 				)}
@@ -194,13 +194,13 @@ function Meta({ model, catalog, locale }: RowProps) {
 	const installed = catalog.active?.id === model.id ? null : catalog.installed(model)
 	if (installed) {
 		return (
-			<span className="flex h-8 items-center gap-1 text-xs text-muted-foreground animate-in-smooth">
-				<Check className={cn('h-3.5 w-3.5', installed.inUse && 'text-primary')} strokeWidth={2.5} />
+			<span className="flex h-8 items-center gap-1 text-xs text-muted-ink animate-in-smooth">
+				<Check className={cn('h-3.5 w-3.5', installed.inUse && 'text-success')} strokeWidth={2.5} />
 				{installed.inUse ? m.modelCatalogInUse() : m.modelCatalogInstalled()}
 			</span>
 		)
 	}
-	return model.size ? <bdi className="text-xs tabular-nums text-muted-foreground">{formatModelSize(model.size, locale)}</bdi> : null
+	return model.size ? <bdi className="text-xs tabular-nums text-muted-ink">{formatModelSize(model.size, locale)}</bdi> : null
 }
 
 function InstallStatus({ model, catalog }: Omit<RowProps, 'locale'>) {
@@ -208,14 +208,10 @@ function InstallStatus({ model, catalog }: Omit<RowProps, 'locale'>) {
 	return (
 		<>
 			{active && (
-				<Progress
-					className="progress-aurora mt-3 h-1 bg-foreground/10 rtl:-scale-x-100"
-					value={active.progress ?? 0}
-					aria-label={m.downloadingModel()}
-				/>
+				<Progress className="progress-signal mt-3 h-1 bg-muted rtl:-scale-x-100" value={active.progress ?? 0} aria-label={m.downloadingModel()} />
 			)}
 			{active?.stalled && (
-				<p role="status" className="mt-2 text-xs text-muted-foreground">
+				<p role="status" className="mt-2 text-xs text-muted-ink">
 					{m.downloadResuming({ percent: String(Math.round(active.progress ?? 0)) })}
 				</p>
 			)}
@@ -239,15 +235,15 @@ function Row({ model, catalog, locale }: RowProps) {
 					<div className="flex flex-wrap items-center gap-x-1.5">
 						{/* The icon travels with the name, so a wrap never leaves it alone on a line. */}
 						<span className="flex min-w-0 items-center gap-1.5">
-							<span dir="ltr" className="text-sm font-medium text-foreground">
+							<span dir="ltr" className="text-sm font-medium text-ink">
 								{model.name}
 							</span>
 							<Details model={model} catalog={catalog} locale={locale} />
 						</span>
-						{recommended && <span className="text-xs text-muted-foreground">{m.modelTagRecommended()}</span>}
+						{recommended && <span className="text-xs text-muted-ink">{m.modelTagRecommended()}</span>}
 					</div>
 					{/* One run of text that may wrap; the description keeps the direction of its own language. */}
-					<p className="mt-0.5 text-xs text-muted-foreground">
+					<p className="mt-0.5 text-xs text-muted-ink">
 						<bdi dir={description.dir}>{description.text}</bdi>{' '}
 						<span className="whitespace-nowrap">
 							<span aria-hidden="true">· </span>
@@ -269,8 +265,8 @@ function List({ title, models, catalog, locale }: { title?: string; models: Cata
 	if (models.length === 0) return null
 	return (
 		<section className="space-y-2">
-			{title && <h3 className="px-1 text-xs font-medium text-muted-foreground">{title}</h3>}
-			<div className="divide-y divide-border/40 overflow-hidden rounded-xl border border-border/50">
+			{title && <h3 className="px-1 font-mono text-[11px] font-medium tracking-[0.08em] text-muted-ink uppercase">{title}</h3>}
+			<div className="divide-y divide-line overflow-hidden rounded-none border border-line bg-paper shadow-hard-sm">
 				{models.map((model) => (
 					<Row key={model.id} model={model} catalog={catalog} locale={locale} />
 				))}
@@ -296,9 +292,9 @@ export function ModelCatalogSection({ vm, onAddModel, headerSlot }: ModelCatalog
 			{headerSlot && createPortal(<CatalogLanguagePicker catalog={catalog} locale={locale} />, headerSlot)}
 			<List models={primary} catalog={catalog} locale={locale} />
 			<List title={m.modelCatalogMultilingual()} models={multilingual} catalog={catalog} locale={locale} />
-			<p className="px-1 text-center text-xs text-muted-foreground">
+			<p className="px-1 text-center text-xs text-muted-ink">
 				{m.modelCatalogOwnModel()}{' '}
-				<button type="button" onClick={onAddModel} className="cursor-pointer underline decoration-border underline-offset-[3px] hover:text-foreground">
+				<button type="button" onClick={onAddModel} className="cursor-pointer underline decoration-line underline-offset-[3px] hover:text-ink">
 					{m.modelCatalogAddModel()}
 				</button>
 			</p>

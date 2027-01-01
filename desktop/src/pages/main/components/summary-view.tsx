@@ -13,9 +13,9 @@ import { textSizeClass, type TranscriptViewOptions } from '../hooks/use-transcri
 /** Markdown with a blinking caret at the end while text is still arriving. */
 function Streaming({ text, size }: { text: string; size: TranscriptViewOptions['textSize'] }) {
 	return (
-		<div className={cn('prose prose-neutral max-w-none dark:prose-invert', textSizeClass[size])}>
+		<div className={cn('prose prose-neutral prose-headings:text-ink max-w-none text-ink dark:prose-invert', textSizeClass[size])}>
 			<SafeMarkdown>{text}</SafeMarkdown>
-			<span aria-hidden className="ms-0.5 inline-block h-[1em] w-[2px] animate-pulse bg-foreground/60 align-text-bottom" />
+			<span aria-hidden className="ms-0.5 inline-block h-[1em] w-[2px] animate-pulse bg-signal align-text-bottom motion-reduce:animate-none" />
 		</div>
 	)
 }
@@ -60,20 +60,20 @@ export default function SummaryView({ job, options }: { job: Job; options: Trans
 	}
 
 	return (
-		<div className="relative flex h-full min-h-0 flex-col">
-			<div ref={scrollRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
-				<div dir={preference.textAreaDirection} className={cn('mx-auto w-full max-w-[86ch] px-8 py-10 xl:max-w-[96ch]', canAsk && 'pb-28')}>
-					<p className="mb-8 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{m.summaryTab()}</p>
+		<div className="relative flex h-full min-h-0 flex-col bg-paper text-ink">
+			<div ref={scrollRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-paper text-ink">
+				<div dir={preference.textAreaDirection} className={cn('mx-auto w-full max-w-[86ch] px-8 py-10 text-ink xl:max-w-[96ch]', canAsk && 'pb-28')}>
+					<p className="mb-8 font-mono text-[10px] font-medium tracking-[0.08em] text-muted-ink uppercase">{m.summaryTab()}</p>
 
 					{summarizing && progress && progress.done < progress.total && (
 						<div className="mb-6 space-y-2">
-							<p className="flex items-center gap-2 text-sm text-muted-foreground">
-								<Spinner className="h-3.5 w-3.5" />
+							<p className="flex items-center gap-2 text-sm text-muted-ink">
+								<Spinner className="h-3.5 w-3.5 text-ink" />
 								{m.summarizeLoading()} · {m.summaryPart({ done: String(progress.done + 1), total: String(progress.total) })}
 							</p>
-							<div className="h-1 w-48 overflow-hidden rounded-full bg-muted-foreground/15">
+							<div className="h-1 w-48 overflow-hidden rounded-none border border-line bg-metal">
 								<div
-									className="h-full rounded-full bg-primary/70 transition-[width] duration-300"
+									className="signal-bar h-full rounded-none transition-[width] duration-200 ease-out motion-reduce:transition-none"
 									style={{ width: `${(progress.done / progress.total) * 100}%` }}
 								/>
 							</div>
@@ -84,11 +84,15 @@ export default function SummaryView({ job, options }: { job: Job; options: Trans
 						<Streaming text={draft} size={options.textSize} />
 					) : job.summary ? (
 						// The models answer in markdown; render it rather than showing the syntax.
-						<div className={cn('prose prose-neutral max-w-none dark:prose-invert', textSizeClass[options.textSize])}>
+						<div
+							className={cn(
+								'prose prose-neutral prose-headings:text-ink max-w-none text-ink dark:prose-invert',
+								textSizeClass[options.textSize],
+							)}>
 							<SafeMarkdown>{job.summary}</SafeMarkdown>
 						</div>
 					) : summarizing ? (
-						<p className="flex items-center gap-2 text-sm text-muted-foreground">
+						<p className="flex items-center gap-2 text-sm text-muted-ink">
 							<Spinner className="h-3.5 w-3.5" />
 							{m.summarizeLoading()}
 						</p>
@@ -97,41 +101,45 @@ export default function SummaryView({ job, options }: { job: Job; options: Trans
 					) : null}
 
 					{job.summary && summarizing && !draft && (
-						<p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
+						<p className="mt-6 flex items-center gap-2 text-sm text-muted-ink">
 							<Spinner className="h-3.5 w-3.5" />
 							{m.summarizeLoading()}
 						</p>
 					)}
 
 					{(thread.length > 0 || asking) && (
-						<section className="mt-12 border-t border-border/60 pt-8">
-							<p className="mb-5 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{m.askTranscript()}</p>
+						<section className="mt-12 border-t border-line pt-8">
+							<p className="mb-5 font-mono text-[10px] font-medium tracking-[0.08em] text-muted-ink uppercase">{m.askTranscript()}</p>
 
 							<div className="space-y-6">
 								{thread.map((entry, index) => (
 									<div key={index} className="group">
 										<div className="flex items-start gap-3">
-											<p className="flex-1 rounded-2xl bg-muted/60 px-4 py-2.5 text-sm text-foreground">{entry.question}</p>
+											<p className="flex-1 rounded-none border border-line bg-metal px-4 py-2.5 text-sm text-ink">{entry.question}</p>
 											<button
 												type="button"
 												onClick={() => summaries.removeThreadEntry(job, index)}
 												aria-label={m.removeQuestion()}
-												className="mt-2 cursor-pointer rounded-full p-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-foreground">
+												className="mt-2 cursor-pointer rounded-none border border-line bg-paper p-1 text-muted-ink opacity-0 transition-opacity duration-150 group-hover:opacity-100 hover:text-ink focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal">
 												<X className="h-3.5 w-3.5" />
 											</button>
 										</div>
-										<div className={cn('prose prose-neutral mt-3 max-w-none ps-1 dark:prose-invert', textSizeClass[options.textSize])}>
+										<div
+											className={cn(
+												'prose prose-neutral prose-headings:text-ink mt-3 max-w-none ps-1 text-ink dark:prose-invert',
+												textSizeClass[options.textSize],
+											)}>
 											<SafeMarkdown>{entry.answer}</SafeMarkdown>
 										</div>
 									</div>
 								))}
 								{asking && (
 									<div>
-										{sent && <p className="mb-3 rounded-2xl bg-muted/60 px-4 py-2.5 text-sm text-foreground">{sent}</p>}
+										{sent && <p className="mb-3 rounded-none border border-line bg-metal px-4 py-2.5 text-sm text-ink">{sent}</p>}
 										{answerDraft ? (
 											<Streaming text={answerDraft} size={options.textSize} />
 										) : (
-											<p className="flex items-center gap-2 text-sm text-muted-foreground">
+											<p className="flex items-center gap-2 text-sm text-muted-ink">
 												<Spinner className="h-3.5 w-3.5" />
 												<Sparkles className="h-3.5 w-3.5" />
 											</p>
@@ -146,15 +154,13 @@ export default function SummaryView({ job, options }: { job: Job; options: Trans
 
 			{canAsk && (
 				// Floats over the end of the page like a chat box, so the question is always one keystroke away.
-				<div
-					dir={preference.textAreaDirection}
-					className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-background via-background/90 to-transparent pt-8 pb-5">
+				<div dir={preference.textAreaDirection} className="pointer-events-none absolute inset-x-0 bottom-0 border-t border-line bg-paper pt-3 pb-5">
 					<form
 						onSubmit={(event) => {
 							event.preventDefault()
 							send()
 						}}
-						className="pointer-events-auto mx-auto flex w-[calc(100%-4rem)] max-w-[calc(86ch-4rem)] items-end gap-2 rounded-2xl border border-border bg-card px-3 py-2 shadow-lg xl:max-w-[calc(96ch-4rem)]">
+						className="pointer-events-auto mx-auto flex w-[calc(100%-4rem)] max-w-[calc(86ch-4rem)] items-end gap-2 rounded-none border border-line bg-paper px-3 py-2 shadow-hard focus-within:border-signal xl:max-w-[calc(96ch-4rem)]">
 						<textarea
 							ref={inputRef}
 							value={question}
@@ -167,12 +173,12 @@ export default function SummaryView({ job, options }: { job: Job; options: Trans
 							}}
 							rows={1}
 							placeholder={m.askPlaceholder()}
-							className="max-h-32 min-h-[28px] flex-1 resize-none bg-transparent py-1 text-sm outline-none placeholder:text-muted-foreground/70"
+							className="max-h-32 min-h-[28px] flex-1 resize-none rounded-none bg-transparent py-1 text-sm text-ink outline-none placeholder:text-muted-ink focus:ring-2 focus:ring-signal/25"
 						/>
 						<Button
 							type="submit"
 							size="iconSm"
-							className="h-7 w-7 shrink-0 rounded-full"
+							className="h-7 w-7 shrink-0 rounded-none bg-signal text-on-signal shadow-hard-sm hover:bg-signal/90 hover:text-on-signal"
 							disabled={!question.trim() || asking}
 							aria-label={m.askSend()}>
 							{asking ? <Spinner className="h-3.5 w-3.5" /> : <ArrowUp className="h-3.5 w-3.5" />}

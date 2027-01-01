@@ -43,13 +43,13 @@ export default function QuietRow() {
 
 			<Popover open={open} onOpenChange={setOpen}>
 				<PopoverTrigger asChild>
-					<Button variant="ghost" size="sm" className="h-9 rounded-full px-3 text-[13px] font-medium text-muted-foreground hover:text-foreground">
+					<Button variant="ghost" size="sm" className="h-9 px-3 text-[13px] font-medium text-muted-ink hover:text-ink">
 						<SlidersHorizontal className="h-3.5 w-3.5" />
 						{m.moreOptions()}
 					</Button>
 				</PopoverTrigger>
 				<PopoverContent align="start" className="w-72 rounded-2xl p-4">
-					<p className="mb-2 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{m.modelOptions()}</p>
+					<p className="mb-2 font-mono text-[11px] font-medium tracking-[0.08em] text-muted-ink uppercase">{m.modelOptions()}</p>
 					<div className="divide-y divide-border">
 						<OptionRow
 							label={m.recognizeSpeakers()}

@@ -53,13 +53,13 @@ function SourceChoice({
 			disabled={disabled}
 			onClick={onClick}
 			className={cn(
-				'flex h-7 items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium transition-colors disabled:opacity-50',
-				checked ? 'border-border bg-muted/35 text-foreground' : 'border-border/75 bg-transparent text-muted-foreground',
+				'flex h-7 items-center gap-1.5 rounded-none border px-2 text-[11px] font-medium transition-colors disabled:opacity-50',
+				checked ? 'border-line bg-metal text-ink' : 'border-line bg-transparent text-muted-ink',
 			)}>
 			<span
 				className={cn(
-					'flex h-3.5 w-3.5 items-center justify-center rounded-[4px] border',
-					checked ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/55',
+					'flex h-3.5 w-3.5 items-center justify-center rounded-none border',
+					checked ? 'border-signal bg-signal text-on-signal' : 'border-muted-ink/55',
 				)}>
 				{checked && <Check className="h-2.5 w-2.5 stroke-[3]" />}
 			</span>
@@ -201,15 +201,15 @@ export default function MeetingPromptWindow() {
 
 	return (
 		<div className="flex h-screen w-screen items-center justify-center bg-transparent p-2">
-			<section className="flex h-full w-full flex-col gap-2 rounded-xl border border-border/70 bg-card px-3 py-2.5 text-card-foreground shadow-xl">
+			<section className="flex h-full w-full flex-col gap-2 rounded-none border border-line bg-paper px-3 py-2.5 text-ink shadow-hard">
 				<div className="flex min-w-0 items-center gap-2.5">
 					<div className="relative flex h-9 w-12 shrink-0 items-center">
 						<ServiceIcon source={state.source} />
-						<img src={logoUrl} alt="" className="absolute end-0 h-5 w-5 rounded-full border-2 border-card" />
+						<img src={logoUrl} alt="" className="absolute end-0 h-5 w-5 rounded-none border-2 border-paper" />
 					</div>
 					<div className="min-w-0">
 						<h1 className="truncate text-sm font-semibold leading-5">{m.meetingPromptTitle({ source: serviceNames[state.source] })}</h1>
-						<p className="truncate text-xs text-muted-foreground">{m.meetingPromptDescription()}</p>
+						<p className="truncate text-xs text-muted-ink">{m.meetingPromptDescription()}</p>
 					</div>
 				</div>
 				<div className="flex gap-1.5" aria-label={m.recordingControls()}>
@@ -228,11 +228,11 @@ export default function MeetingPromptWindow() {
 						onClick={() => toggleSource('systemAudio')}
 					/>
 				</div>
-				<div className="mt-auto flex justify-end gap-1.5 border-t border-border/55 pt-2">
-					<Button type="button" variant="ghost" size="sm" className="h-7 rounded-md px-2 text-xs" disabled={busy} onClick={() => void dismiss()}>
+				<div className="mt-auto flex justify-end gap-1.5 border-t border-line pt-2">
+					<Button type="button" variant="ghost" size="sm" className="h-7 rounded-none px-2 text-xs" disabled={busy} onClick={() => void dismiss()}>
 						{m.meetingPromptDismiss()}
 					</Button>
-					<Button type="button" size="sm" className="h-8 rounded-md px-3 text-xs" disabled={busy} onClick={() => void startRecording()}>
+					<Button type="button" size="sm" className="h-8 rounded-none px-3 text-xs" disabled={busy} onClick={() => void startRecording()}>
 						{m.meetingPromptStart()}
 					</Button>
 				</div>

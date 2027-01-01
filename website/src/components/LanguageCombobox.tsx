@@ -43,13 +43,13 @@ function Slot({ option }: { option: LanguageOption }) {
 	const flag = option.globe ? null : flagFor(option.code)
 	return (
 		<span aria-hidden className="inline-flex w-6 shrink-0 justify-center text-[15px] leading-none">
-			{flag ?? <Globe className="size-3.5 text-muted-foreground" />}
+			{flag ?? <Globe className="size-3.5 text-muted-ink" />}
 		</span>
 	)
 }
 
 /**
- * Search-as-you-type language picker, the one the desktop app uses: the pill turns into the
+ * Search-as-you-type language picker, the one the desktop app uses: the trigger turns into the
  * search field while open, still showing the current choice until a letter is typed; arrows move
  * through the list, Enter picks.
  */
@@ -160,11 +160,11 @@ export default function LanguageCombobox({
 						if (!open) setOpen(true)
 					}}
 					className={cn(
-						'flex h-10 w-full items-center gap-2 rounded-full border bg-card px-3.5 text-start text-sm font-medium transition-colors duration-150 has-[button:focus-visible]:ring-[3px] has-[button:focus-visible]:ring-ring',
-						open ? 'border-ring/60' : 'cursor-pointer border-border hover:bg-muted/60',
+						'flex h-10 w-full items-center gap-2 rounded-none border bg-paper px-3.5 text-start text-sm font-medium text-ink shadow-hard-sm transition-colors duration-150 has-[button:focus-visible]:ring-[3px] has-[button:focus-visible]:ring-ring',
+						open ? 'border-signal' : 'cursor-pointer border-line hover:bg-metal',
 						className,
 					)}>
-					<Globe aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+					<Globe aria-hidden className="size-4 shrink-0 text-muted-ink" />
 					{open ? (
 						<input
 							autoFocus
@@ -182,7 +182,7 @@ export default function LanguageCombobox({
 							onChange={(event) => onQueryChange(event.target.value)}
 							onKeyDown={onInputKeyDown}
 							placeholder={triggerLabel}
-							className="w-full min-w-0 bg-transparent text-inherit outline-none placeholder:text-muted-foreground"
+							className="w-full min-w-0 bg-transparent text-inherit outline-none placeholder:text-muted-ink"
 						/>
 					) : (
 						<button
@@ -210,23 +210,23 @@ export default function LanguageCombobox({
 				onEscapeKeyDown={() => {
 					restoreFocus.current = true
 				}}
-				className="w-(--radix-popper-anchor-width) min-w-[240px] overflow-hidden rounded-2xl p-0">
-				{/* The scroller is inset from the rounded corners, so its bar never rides the curve. */}
+				className="w-(--radix-popper-anchor-width) min-w-[240px] overflow-hidden rounded-none border-line bg-paper p-0 text-ink shadow-hard">
+				{/* Keep the scroller inset so its scrollbar stays inside the square frame. */}
 				<div
 					ref={listRef}
 					id={listId}
 					role="listbox"
 					aria-label={ariaLabel}
 					className="language-list relative my-1.5 max-h-72 overflow-y-auto overscroll-contain px-1.5">
-					{flat.length === 0 && <p className="px-3 py-6 text-center text-[13px] text-muted-foreground">{emptyLabel}</p>}
+					{flat.length === 0 && <p className="px-3 py-6 text-center text-[13px] text-muted-ink">{emptyLabel}</p>}
 					{groups.map((group, groupIndex) => (
 						<div
 							key={group.label ?? `group-${groupIndex}`}
 							role="group"
 							aria-label={group.label ?? undefined}
-							className={cn(groupIndex > 0 && !group.label && group.items.length > 0 && 'mt-1.5 border-t border-border pt-1.5')}>
+							className={cn(groupIndex > 0 && !group.label && group.items.length > 0 && 'mt-1.5 border-t border-line pt-1.5')}>
 							{group.label && group.items.length > 0 && (
-								<p aria-hidden className="px-2.5 pt-2.5 pb-1 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
+								<p aria-hidden className="px-2.5 pt-2.5 pb-1 font-mono text-[11px] font-medium tracking-[0.08em] text-muted-ink uppercase">
 									{group.label}
 								</p>
 							)}
@@ -244,13 +244,13 @@ export default function LanguageCombobox({
 										onClick={() => pick(option.code)}
 										onMouseMove={() => setHighlighted(index)}
 										className={cn(
-											'flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-sm text-foreground',
-											index === highlighted && 'bg-muted/70',
+											'flex w-full cursor-pointer items-center gap-2.5 rounded-none px-2.5 py-2 text-start text-sm text-ink',
+											index === highlighted && 'bg-metal',
 											option.emphasis && 'font-medium',
 										)}>
 										<Slot option={option} />
 										<span className="min-w-0 flex-1 truncate">{option.label}</span>
-										{active && <Check aria-hidden className="size-4 shrink-0 text-foreground" />}
+										{active && <Check aria-hidden className="size-4 shrink-0 text-ink" />}
 									</div>
 								)
 							})}

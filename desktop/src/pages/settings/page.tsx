@@ -144,29 +144,29 @@ export default function SettingsPage({ setVisible, scrollTo }: SettingsPageProps
 		<div className="flex min-h-screen items-center justify-center p-6">
 			<div
 				onMouseDown={(event) => event.stopPropagation()}
-				className="flex h-[640px] max-h-[calc(100dvh-3rem)] w-full max-w-3xl overflow-hidden rounded-2xl border border-border/60 bg-card shadow-2xl">
-				<div className="flex w-56 shrink-0 flex-col border-r border-border/55 bg-muted/40 p-3">
+				className="flex h-[640px] max-h-[calc(100dvh-3rem)] w-full max-w-3xl overflow-hidden rounded-none border border-line bg-paper shadow-hard-accent">
+				<div className="flex w-56 shrink-0 flex-col border-e border-line bg-metal p-3">
 					<div className="mb-2 flex items-center justify-between px-1 pb-1">
-						<span className="text-sm font-semibold">{m.settings()}</span>
-						<Button onMouseDown={() => setVisible(false)} variant="ghost" size="iconSm" className="h-7 w-7 rounded-lg">
+						<span className="text-sm font-semibold text-ink">{m.settings()}</span>
+						<Button onMouseDown={() => setVisible(false)} variant="ghost" size="iconSm" className="h-7 w-7 rounded-none" aria-label={m.close()}>
 							<X className="h-4 w-4" />
 						</Button>
 					</div>
 					<nav aria-label={m.settings()} className="flex-1 overflow-y-auto">
 						{groups.map((group, index) => (
-							<div key={group[0].id} className={`space-y-0.5 ${index > 0 ? 'mt-3 border-t border-border/50 pt-3' : ''}`}>
+							<div key={group[0].id} className={`space-y-0.5 ${index > 0 ? 'mt-3 border-t border-line pt-3' : ''}`}>
 								{group.map((section) => (
 									<button
 										key={section.id}
 										type="button"
 										aria-current={activeSection === section.id ? 'page' : undefined}
 										onClick={() => goTo(section.id)}
-										className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm font-medium ${
+										className={`flex w-full items-center gap-2.5 rounded-none border border-transparent px-2.5 py-1.5 text-left text-sm font-medium ${
 											activeSection === section.id
-												? 'bg-primary/10 text-primary'
-												: 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'
+												? 'border-line bg-paper text-ink shadow-hard-sm'
+												: 'text-muted-ink hover:bg-paper/60 hover:text-ink'
 										}`}>
-										<span className={activeSection === section.id ? 'text-primary' : 'text-muted-foreground'}>{section.icon}</span>
+										<span className={activeSection === section.id ? 'text-ink' : 'text-muted-ink'}>{section.icon}</span>
 										<span className="truncate">{section.label}</span>
 									</button>
 								))}
@@ -174,14 +174,16 @@ export default function SettingsPage({ setVisible, scrollTo }: SettingsPageProps
 						))}
 					</nav>
 					{/* The version is also the way into its own release notes — one line, not two affordances. */}
-					<div className="mt-2 border-t border-border/55 pt-3">
+					<div className="mt-2 border-t border-line pt-3">
 						<Tooltip>
 							<TooltipTrigger asChild>
 								<button
 									type="button"
 									onClick={() => openUrl(config.changelogURL(vm.appVersionNumber))}
-									className="group flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 transition-colors hover:text-foreground">
-									<span className="truncate">{vm.appVersion} · {vm.appArch}</span>
+									className="group flex w-full cursor-pointer items-center gap-1.5 rounded-none px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-ink transition-colors hover:text-ink">
+									<span className="truncate">
+										{vm.appVersion} · {vm.appArch}
+									</span>
 									<ArrowUpRight
 										aria-hidden="true"
 										className="h-3 w-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
@@ -195,7 +197,7 @@ export default function SettingsPage({ setVisible, scrollTo }: SettingsPageProps
 				</div>
 
 				<div className="min-w-0 flex-1 overflow-y-auto p-6">
-					<div className="mb-5 flex items-center border-b border-border/55 pb-3">
+					<div className="mb-5 flex items-center border-b border-line pb-3">
 						<AnimatePresence initial={false}>
 							{subpage && (
 								<motion.div
@@ -208,7 +210,7 @@ export default function SettingsPage({ setVisible, scrollTo }: SettingsPageProps
 									<Button
 										variant="ghost"
 										size="iconSm"
-										className="h-7 w-6 rounded-lg"
+										className="h-7 w-6 rounded-none"
 										onClick={() => navigateInside(null)}
 										aria-label={m.back()}>
 										<ArrowLeft className="h-4 w-4" />

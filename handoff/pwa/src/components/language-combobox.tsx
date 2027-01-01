@@ -43,7 +43,7 @@ interface LanguageComboboxProps {
 	ariaLabel: string
 	emptyLabel?: string
 	/**
-	 * `prominent` renders the pill used in the toolbar; `default` is the plain full-width control.
+	 * `prominent` renders the compact toolbar control; `default` is the plain full-width control.
 	 */
 	variant?: 'default' | 'prominent'
 	/** Extra classes for the trigger (width overrides, mostly). */
@@ -217,12 +217,12 @@ export function FlagSlot({ code, name }: { code: string; name?: string }) {
 	const flag = flagFor(code, name)
 	return (
 		<span aria-hidden className="inline-flex w-6 shrink-0 justify-center text-[15px] leading-none">
-			{flag ?? <Globe className="h-3.5 w-3.5 text-muted-foreground" />}
+			{flag ?? <Globe className="h-3.5 w-3.5 text-muted-ink" />}
 		</span>
 	)
 }
 
-/** Search-as-you-type language picker: the pill turns into the input while open. */
+/** Search-as-you-type language picker: the control turns into the input while open. */
 export function LanguageCombobox({
 	value,
 	onSelect,
@@ -283,19 +283,19 @@ export function LanguageCombobox({
 
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
-			{/* The pill itself becomes the input while open — same container, same shape. */}
+			{/* The control itself becomes the input while open — same container, same shape. */}
 			<PopoverAnchor asChild>
 				<div
 					onClick={() => {
 						if (!open) setOpen(true)
 					}}
 					className={cn(
-						'flex items-center gap-2 border text-start transition-colors duration-150',
-						prominent ? 'h-12 w-[200px] rounded-full bg-card px-4 text-sm font-medium' : 'h-12 w-full rounded-xl bg-transparent px-4 text-base',
-						open ? 'border-ring/60' : 'cursor-pointer border-border hover:bg-muted/60',
+						'flex items-center gap-2 rounded-none border bg-paper text-start shadow-hard-sm transition-colors duration-150 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background',
+						prominent ? 'h-12 w-[200px] px-4 text-sm font-medium' : 'h-12 w-full px-4 text-base',
+						open ? 'border-signal bg-metal' : 'cursor-pointer border-line hover:bg-metal',
 						className,
 					)}>
-					<Globe className="h-4 w-4 shrink-0 text-muted-foreground" />
+					<Globe className="h-4 w-4 shrink-0 text-muted-ink" />
 					{open ? (
 						<input
 							ref={inputRef}
@@ -309,7 +309,7 @@ export function LanguageCombobox({
 							placeholder={triggerLabel}
 							aria-label={ariaLabel}
 							className={cn(
-								'w-full min-w-0 bg-transparent text-inherit outline-none placeholder:text-muted-foreground',
+								'w-full min-w-0 bg-transparent text-inherit outline-none placeholder:text-muted-ink',
 								capitalize && 'placeholder:capitalize',
 							)}
 						/>
@@ -330,17 +330,15 @@ export function LanguageCombobox({
 				avoidCollisions
 				onOpenAutoFocus={(event) => event.preventDefault()}
 				className={cn(
-					'rounded-2xl p-0',
+					'rounded-none border-line bg-paper p-0 shadow-hard',
 					prominent ? 'w-[240px]' : 'w-[var(--radix-popper-anchor-width)] min-w-[240px] max-w-[calc(100vw-24px)]',
-					contentClassName
+					contentClassName,
 				)}>
 				<div ref={listRef} className="max-h-[min(60dvh,var(--radix-popover-content-available-height))] overflow-y-auto overscroll-contain p-1.5">
-					{flat.length === 0 && <p className="px-3 py-8 text-center text-sm text-muted-foreground">{emptyLabel ?? 'No matches'}</p>}
+					{flat.length === 0 && <p className="px-3 py-8 text-center text-sm text-muted-ink">{emptyLabel ?? 'No matches'}</p>}
 					{groups.map((group, groupIndex) => (
 						<div key={group.label ?? `group-${groupIndex}`}>
-							{group.label && (
-								<p className="px-2.5 pt-2.5 pb-1 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{group.label}</p>
-							)}
+							{group.label && <p className="eyebrow block px-2.5 pt-3 pb-1">{group.label}</p>}
 							{group.items.map((entry) => {
 								runningIndex += 1
 								const index = runningIndex
@@ -353,19 +351,19 @@ export function LanguageCombobox({
 										onClick={() => pick(entry.code)}
 										onMouseMove={() => setHighlighted(index)}
 										className={cn(
-											'flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-start text-base text-foreground',
-											index === highlighted && 'bg-muted/70',
-											entry.emphasis && 'font-medium',
+											'flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-none border border-transparent px-3 py-2.5 text-start text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+											index === highlighted && 'border-line bg-metal',
+											entry.emphasis && 'font-semibold',
 										)}>
 										{entry.globe ? (
 											<span aria-hidden className="inline-flex w-6 shrink-0 justify-center">
-												<Globe className="h-3.5 w-3.5 text-muted-foreground" />
+												<Globe className="h-3.5 w-3.5 text-muted-ink" />
 											</span>
 										) : (
 											<FlagSlot code={entry.flagCode ?? entry.code} name={entry.flagName} />
 										)}
 										<span className={cn('min-w-0 flex-1 truncate', capitalize && 'capitalize')}>{entry.label}</span>
-										{active && <Check className="h-4 w-4 shrink-0 text-foreground" />}
+										{active && <Check className="h-4 w-4 shrink-0 text-ink" />}
 									</button>
 								)
 							})}

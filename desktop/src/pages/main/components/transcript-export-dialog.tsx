@@ -130,7 +130,7 @@ function IconToggle<T extends string>({
 	ariaLabel: string
 }) {
 	return (
-		<div className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-muted/50 p-1" role="radiogroup" aria-label={ariaLabel}>
+		<div className="inline-flex items-center gap-1 rounded-none border border-line bg-metal p-1" role="radiogroup" aria-label={ariaLabel}>
 			{options.map((option) => (
 				<Tooltip key={option.value}>
 					<TooltipTrigger asChild>
@@ -141,8 +141,8 @@ function IconToggle<T extends string>({
 							aria-label={option.label}
 							onClick={() => onChange(option.value)}
 							className={cn(
-								'flex h-7 w-9 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/80',
-								value === option.value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+								'flex h-7 w-9 cursor-pointer items-center justify-center rounded-none transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/80',
+								value === option.value ? 'bg-signal text-on-signal shadow-hard-sm' : 'text-muted-ink hover:bg-paper hover:text-ink',
 							)}>
 							{option.icon}
 						</button>
@@ -154,7 +154,7 @@ function IconToggle<T extends string>({
 	)
 }
 
-/** A row of mutually exclusive choices — the pill control used for content and for theme. */
+/** A row of mutually exclusive choices used for content and for theme. */
 function Segmented<T extends string>({
 	value,
 	onChange,
@@ -169,7 +169,7 @@ function Segmented<T extends string>({
 	className?: string
 }) {
 	return (
-		<div className={cn('grid grid-cols-2 rounded-full bg-muted/50 p-1', className)} role="radiogroup" aria-label={ariaLabel}>
+		<div className={cn('grid grid-cols-2 rounded-none border border-line bg-metal p-1', className)} role="radiogroup" aria-label={ariaLabel}>
 			{options.map((option) => (
 				<button
 					key={option.value}
@@ -179,8 +179,8 @@ function Segmented<T extends string>({
 					disabled={option.disabled}
 					onClick={() => onChange(option.value)}
 					className={cn(
-						'cursor-pointer rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/80 disabled:cursor-not-allowed disabled:opacity-40',
-						value === option.value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+						'cursor-pointer rounded-none px-3 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/80 disabled:cursor-not-allowed disabled:opacity-40',
+						value === option.value ? 'bg-signal text-on-signal shadow-hard-sm' : 'text-muted-ink hover:bg-paper hover:text-ink',
 					)}>
 					{option.label}
 				</button>
@@ -205,17 +205,82 @@ function htmlPreviewRows(html: string) {
 }
 
 function RenderedDocumentPreview({ html, direction, theme }: { html: string; direction: 'rtl' | 'ltr'; theme: 'dark' | 'light' }) {
+	const palette =
+		theme === 'dark'
+			? { paper: '#191919', ink: '#F3F2EE', metal: '#2B2B2B', line: '#44443F', signal: '#FF5A36', onSignal: '#191919', mutedInk: '#B5B5AC' }
+			: { paper: '#F3F2EE', ink: '#191919', metal: '#D9D9D3', line: '#C8C8C0', signal: '#FF5A36', onSignal: '#191919', mutedInk: '#5F5F59' }
 	const rows = useMemo(() => htmlPreviewRows(html), [html])
 	return (
-		<VirtualPreviewRows
-			rows={rows}
-			direction={direction}
-			className={cn(
-				'px-5 py-2 font-sans text-sm leading-relaxed [&_.metadata]:mb-1 [&_.metadata]:text-xs [&_.metadata]:font-semibold [&_.metadata]:text-muted-foreground [&_.segment]:py-3 [&_h1]:py-5 [&_h1]:text-center [&_h1]:text-3xl [&_h1]:font-bold [&_h1]:text-primary [&_h2]:border-b [&_h2]:border-border [&_h2]:py-3 [&_h2]:text-xl [&_h2]:font-semibold [&_p]:whitespace-pre-wrap',
-				theme === 'dark' ? 'bg-[#181818] text-[#ececec]' : 'bg-white text-[#1a1c1f]',
-			)}
-			renderRow={(row) => <div dangerouslySetInnerHTML={{ __html: row }} />}
-		/>
+		<>
+			<style>{`
+				.form-export-preview.form-export-preview {
+					box-sizing: border-box;
+					padding: 16px;
+					border: 1px solid ${palette.line};
+					border-radius: 0;
+					background: ${palette.metal};
+					color: ${palette.ink};
+					color-scheme: ${theme};
+					font-family: Arial, Helvetica, sans-serif;
+					font-size: 16px;
+					line-height: 1.6;
+					box-shadow: none;
+				}
+				.form-export-preview .form-export-row { box-sizing: border-box; background: ${palette.paper}; color: ${palette.ink}; }
+				.form-export-preview h1 {
+					margin: 0;
+					padding: 24px 16px 16px;
+					border-bottom: 4px solid ${palette.signal};
+					color: ${palette.ink};
+					font-size: clamp(32px, 6vw, 56px);
+					font-weight: 700;
+					letter-spacing: -.045em;
+					line-height: 1.05;
+					text-align: start;
+				}
+				.form-export-preview h2 {
+					margin: 0;
+					padding: 24px 16px 8px;
+					border-bottom: 1px solid ${palette.line};
+					color: ${palette.ink};
+					font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+					font-size: 11px;
+					font-weight: 700;
+					letter-spacing: .1em;
+					line-height: 1.4;
+					text-transform: uppercase;
+				}
+				.form-export-preview .segment { margin: 0; padding: 16px; border-bottom: 1px solid ${palette.line}; }
+				.form-export-preview .metadata {
+					display: block;
+					box-sizing: border-box;
+					width: fit-content;
+					max-width: 100%;
+					margin: 0 0 6px;
+					padding: 4px 6px;
+					border: 1px solid ${palette.line};
+					border-radius: 0;
+					background: ${palette.metal};
+					color: ${palette.mutedInk};
+					font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+					font-size: 10px;
+					font-weight: 600;
+					letter-spacing: .1em;
+					line-height: 1.4;
+					text-transform: uppercase;
+				}
+				.form-export-preview .segment p { margin: 0; white-space: pre-wrap; }
+				.form-export-preview .form-export-row > p { margin: 0; padding: 16px; white-space: pre-wrap; }
+				.form-export-preview::selection, .form-export-preview ::selection { background: ${palette.signal}; color: ${palette.onSignal}; }
+				@media screen { .form-export-preview.form-export-preview { box-shadow: 6px 6px 0 ${palette.signal}; } }
+			`}</style>
+			<VirtualPreviewRows
+				rows={rows}
+				direction={direction}
+				className="form-export-preview rounded-none shadow-none mx-3 mb-3"
+				renderRow={(row) => <div className="form-export-row" dangerouslySetInnerHTML={{ __html: row }} />}
+			/>
+		</>
 	)
 }
 
@@ -273,15 +338,15 @@ export default function TranscriptExportDialog({
 											aria-checked={selected}
 											onClick={() => onFormatChange(option.value)}
 											className={cn(
-												'flex items-center gap-2 rounded-lg border px-2 py-1.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/80',
+												'flex items-center gap-2 rounded-none border px-2 py-1.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/80',
 												selected
-													? 'border-primary/60 bg-primary/10 text-foreground'
-													: 'border-transparent bg-muted/35 text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+													? 'border-signal bg-signal/10 text-ink'
+													: 'border-line bg-paper text-muted-ink hover:bg-metal hover:text-ink',
 											)}>
 											<span
 												className={cn(
-													'flex h-6 min-w-9 shrink-0 items-center justify-center rounded-md font-mono text-[9px] font-semibold tracking-tight',
-													selected ? 'bg-primary/20 text-primary' : 'bg-background/60 text-muted-foreground',
+													'flex h-6 min-w-9 shrink-0 items-center justify-center rounded-none font-mono text-[9px] font-semibold tracking-tight',
+													selected ? 'bg-signal text-on-signal' : 'bg-paper text-muted-ink',
 												)}>
 												{option.extension}
 											</span>
@@ -359,7 +424,7 @@ export default function TranscriptExportDialog({
 							<VirtualPreviewRows
 								rows={preview.split(/\n{2,}/)}
 								direction={direction}
-								className={cn('px-5 py-2', theme === 'dark' ? 'bg-[#181818] text-[#ececec]' : 'bg-white text-[#1a1c1f]')}
+								className={cn('px-5 py-2', theme === 'dark' ? 'bg-[#191919] text-[#F3F2EE]' : 'bg-[#F3F2EE] text-[#191919]')}
 								renderRow={(block) => (
 									<div className={cn('prose max-w-none py-2 text-sm', theme === 'dark' && 'prose-invert')}>
 										<SafeMarkdown>{block}</SafeMarkdown>
@@ -370,12 +435,13 @@ export default function TranscriptExportDialog({
 							<VirtualPreviewRows
 								rows={preview.split('\n')}
 								direction="ltr"
-								className={cn('py-2 text-left', theme === 'dark' ? 'bg-[#282c34]' : 'bg-[#fafafa]')}
+								className={cn('py-2 text-left', theme === 'dark' ? 'bg-[#191919] text-[#F3F2EE]' : 'bg-[#F3F2EE] text-[#191919]')}
 								renderRow={(line) => (
 									<SyntaxHighlighter
 										language="json"
 										style={theme === 'dark' ? oneDark : oneLight}
 										customStyle={{
+											background: 'transparent',
 											margin: 0,
 											padding: '0 1rem',
 											fontSize: '12px',
@@ -398,7 +464,7 @@ export default function TranscriptExportDialog({
 								direction={direction}
 								className={cn(
 									'px-4 py-2 font-mono text-xs leading-relaxed selection:bg-primary/20',
-									theme === 'dark' ? 'bg-[#181818] text-[#ececec]' : 'bg-white text-[#1a1c1f]',
+									theme === 'dark' ? 'bg-[#191919] text-[#F3F2EE]' : 'bg-[#F3F2EE] text-[#191919]',
 								)}
 								renderRow={(line) => <div className="min-h-[1.7em] whitespace-pre-wrap break-words">{line || '\u00a0'}</div>}
 							/>

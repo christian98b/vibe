@@ -52,7 +52,7 @@ export function SegmentMeter({ level, className, tone = 'light' }: { level: numb
 				<span
 					key={index}
 					className={cn(
-						'w-[3px] rounded-[1px] transition-[height,background-color] duration-100 ease-out',
+						'w-[3px] transition-[height,background-color] duration-100 ease-out',
 						index < lit
 							? index > 5
 								? 'h-full bg-amber-400'
@@ -69,8 +69,8 @@ export function SegmentMeter({ level, className, tone = 'light' }: { level: numb
 export function LevelBar({ level, className }: { level: number; className?: string }) {
 	const percent = Math.round(Math.min(Math.max(level, 0), 1) * 100)
 	return (
-		<span dir="ltr" aria-hidden className={cn('block h-1.5 overflow-hidden rounded-full bg-muted-foreground/15', className)}>
-			<span className="block h-full rounded-full bg-foreground/80 transition-[width] duration-100 ease-out" style={{ width: `${percent}%` }} />
+		<span dir="ltr" aria-hidden className={cn('block h-1.5 overflow-hidden rounded-none bg-muted-foreground/15', className)}>
+			<span className="block h-full rounded-none bg-foreground/80 transition-[width] duration-100 ease-out" style={{ width: `${percent}%` }} />
 		</span>
 	)
 }

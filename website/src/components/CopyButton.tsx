@@ -6,7 +6,7 @@ import { m } from '~/paraglide/messages.js'
 
 interface CopyButtonProps {
 	text: string
-	/** With a label the button is a labelled pill; without one it is the small icon used on code blocks. */
+	/** With a label the button shows text; without one it is the small icon used on code blocks. */
 	label?: string
 	/** What the label turns into for a moment after copying. */
 	copiedLabel?: string
@@ -62,7 +62,7 @@ export default function CopyButton({ text, label, copiedLabel, ariaLabel, iconOn
 				data-copied={copied || undefined}
 				className={cn(
 					buttonVariants({ variant: 'outline', size: 'sm' }),
-					'cursor-pointer',
+					'cursor-pointer rounded-none border-line bg-paper text-ink shadow-hard-sm hover:bg-metal',
 					iconOnlyOnPhones && 'max-sm:size-8 max-sm:px-0',
 					copied && 'border-success/40 text-success hover:text-success',
 					className,
@@ -89,7 +89,7 @@ export default function CopyButton({ text, label, copiedLabel, ariaLabel, iconOn
 			aria-label={ariaLabel ?? m.copy()}
 			title={m.copy()}
 			className={cn(
-				'flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-background hover:text-foreground',
+				'flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-none border border-transparent text-muted-ink transition-colors hover:border-line hover:bg-paper hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none',
 				className,
 			)}>
 			<Icon className="size-3.5" strokeWidth={2} aria-hidden />

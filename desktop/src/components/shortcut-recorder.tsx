@@ -157,19 +157,19 @@ export default function ShortcutRecorder({ value, onChange, defaultValue, onCapt
 						aria-label={m.changeShortcut()}
 						className={cn(
 							// Fixed width: the box must not jump around while keys are being pressed.
-							'flex h-9 w-[188px] cursor-pointer items-center justify-center gap-1 rounded-lg border px-3 transition-colors duration-150',
-							capturing ? 'border-ring/70 bg-muted/40 ring-2 ring-ring/25' : 'border-border/70 hover:bg-muted/50',
+							'flex h-9 w-[188px] cursor-pointer items-center justify-center gap-1 rounded-none border bg-paper px-3 transition-colors duration-150',
+							capturing ? 'border-signal bg-metal ring-2 ring-signal/30' : 'border-line hover:bg-metal',
 						)}>
 						{labels.length > 0 ? (
 							labels.map((key, index) => (
 								<kbd
 									key={`${key}-${index}`}
-									className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-border/80 bg-background px-1.5 font-mono text-[11px] font-medium text-foreground">
+									className="inline-flex h-6 min-w-6 items-center justify-center rounded-none border border-line bg-paper px-1.5 font-mono text-[11px] font-medium text-ink shadow-hard-sm">
 									{key}
 								</kbd>
 							))
 						) : (
-							<span className="text-[13px] text-muted-foreground">{capturing ? m.pressShortcutKeys() : m.globalHotkeyShortcut()}</span>
+							<span className="text-[13px] text-muted-ink">{capturing ? m.pressShortcutKeys() : m.globalHotkeyShortcut()}</span>
 						)}
 					</button>
 				</PopoverTrigger>
@@ -182,7 +182,7 @@ export default function ShortcutRecorder({ value, onChange, defaultValue, onCapt
 								size="iconSm"
 								aria-label={m.resetToDefault()}
 								onClick={() => onChange(defaultValue!)}
-								className="rounded-full text-muted-foreground hover:text-foreground">
+								className="rounded-none text-muted-ink hover:text-ink">
 								<RotateCcw className="h-3.5 w-3.5" />
 							</Button>
 						</TooltipTrigger>
@@ -191,14 +191,14 @@ export default function ShortcutRecorder({ value, onChange, defaultValue, onCapt
 				)}
 			</div>
 
-			<PopoverContent align="end" className="w-64 rounded-2xl p-4" onOpenAutoFocus={(event) => event.preventDefault()}>
-				<p className="flex items-center gap-2 text-[13px] text-foreground">
-					<Keyboard className="h-3.5 w-3.5 text-muted-foreground" />
+			<PopoverContent align="end" className="w-64 rounded-none p-4" onOpenAutoFocus={(event) => event.preventDefault()}>
+				<p className="flex items-center gap-2 text-[13px] text-ink">
+					<Keyboard className="h-3.5 w-3.5 text-muted-ink" />
 					{m.pressShortcutKeys()}
 				</p>
-				<p className="mt-1 text-[11px] text-muted-foreground">{m.shortcutNeedsModifier()}</p>
+				<p className="mt-1 text-[11px] text-muted-ink">{m.shortcutNeedsModifier()}</p>
 
-				<p className="mt-3 mb-1.5 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{m.popular()}</p>
+				<p className="mt-3 mb-1.5 font-mono text-[11px] font-medium tracking-[0.08em] text-muted-ink uppercase">{m.popular()}</p>
 				<div dir="ltr" className="flex flex-wrap gap-1.5">
 					{SUGGESTIONS.map((suggestion) => (
 						<button
@@ -206,11 +206,11 @@ export default function ShortcutRecorder({ value, onChange, defaultValue, onCapt
 							type="button"
 							onClick={() => pick(suggestion)}
 							className={cn(
-								'flex cursor-pointer items-center gap-1 rounded-full border px-2 py-1 transition-colors duration-150',
-								suggestion === value ? 'border-primary/60 bg-primary/10' : 'border-border/70 hover:bg-muted/60',
+								'flex cursor-pointer items-center gap-1 rounded-none border px-2 py-1 transition-colors duration-150',
+								suggestion === value ? 'border-signal bg-signal/10' : 'border-line hover:bg-metal',
 							)}>
 							{shortcutKeyLabels(suggestion).map((key, index) => (
-								<kbd key={`${key}-${index}`} className="font-mono text-[11px] font-medium text-foreground">
+								<kbd key={`${key}-${index}`} className="font-mono text-[11px] font-medium text-ink">
 									{key}
 								</kbd>
 							))}
@@ -222,7 +222,7 @@ export default function ShortcutRecorder({ value, onChange, defaultValue, onCapt
 					<button
 						type="button"
 						onClick={() => pick(defaultValue!)}
-						className="mt-3 flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-start text-[13px] text-muted-foreground transition-colors duration-150 hover:bg-muted/60 hover:text-foreground">
+						className="mt-3 flex w-full cursor-pointer items-center gap-2 rounded-none px-2 py-1.5 text-start text-[13px] text-muted-ink transition-colors duration-150 hover:bg-metal hover:text-ink">
 						<RotateCcw className="h-3.5 w-3.5" />
 						{m.resetToDefault()}
 					</button>

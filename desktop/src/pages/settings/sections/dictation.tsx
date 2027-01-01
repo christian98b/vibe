@@ -18,14 +18,14 @@ function SegmentedControl<T extends string>({
 	onChange: (v: T) => void
 }) {
 	return (
-		<div className="flex items-center gap-1 rounded-lg border border-border/65 bg-muted/40 p-0.5">
+		<div className="flex items-center gap-1 rounded-none border border-line bg-metal p-0.5">
 			{options.map((option) => (
 				<button
 					key={option.value}
 					type="button"
 					onClick={() => onChange(option.value)}
-					className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
-						value === option.value ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
+					className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-none px-2.5 text-xs font-medium transition-colors ${
+						value === option.value ? 'bg-paper text-ink shadow-hard-sm' : 'text-muted-ink hover:text-ink'
 					}`}>
 					{option.icon}
 					{option.label}

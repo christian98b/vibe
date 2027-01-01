@@ -23,9 +23,10 @@ export default function Layout() {
 	}, [])
 
 	useEffect(() => {
+		document.documentElement.setAttribute('lang', locale)
 		document.documentElement.setAttribute('dir', direction)
 		document.body.setAttribute('dir', direction)
-	}, [direction])
+	}, [direction, locale])
 
 	useScrollToTop()
 
@@ -35,7 +36,7 @@ export default function Layout() {
 	})
 
 	return (
-		<div dir={direction} className="flex min-h-dvh flex-col bg-background text-foreground">
+		<div dir={direction} className="flex min-h-dvh flex-col bg-paper text-ink">
 			<Nav locale={locale} availableLocales={availableLocales} onLocaleChange={onLocaleChange} />
 			<main className="flex-1">
 				<Outlet context={{ onOpenKofi }} />

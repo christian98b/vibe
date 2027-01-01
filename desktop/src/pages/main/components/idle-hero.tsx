@@ -26,8 +26,8 @@ function Segment({ active, label, onClick, children }: { active?: boolean; label
 					aria-label={label}
 					onClick={onClick}
 					className={cn(
-						'inline-flex h-10 w-14 cursor-pointer items-center justify-center rounded-full transition-colors duration-150',
-						active ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+						'inline-flex h-10 w-14 cursor-pointer items-center justify-center transition-colors duration-150',
+						active ? 'bg-paper text-ink shadow-hard-sm' : 'text-muted-ink hover:text-ink',
 					)}>
 					{children}
 				</button>
@@ -57,9 +57,9 @@ function RecordPanel() {
 		<div
 			className={cn(
 				'flex w-full flex-col gap-5 py-2.5',
-				'[&_label]:text-[11px] [&_label]:font-medium [&_label]:tracking-[0.08em] [&_label]:text-muted-foreground [&_label]:uppercase',
+				'[&_label]:font-mono [&_label]:text-[11px] [&_label]:font-medium [&_label]:tracking-[0.08em] [&_label]:text-muted-ink [&_label]:uppercase',
 			)}>
-			<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>div]:space-y-1.5 [&_button]:h-10 [&_button]:rounded-xl">
+			<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>div]:space-y-1.5 [&_button]:h-10">
 				<AudioDeviceInput type="input" devices={recording.devices} device={recording.inputDevice} setDevice={recording.setInputDevice} />
 				<AudioDeviceInput
 					type="output"
@@ -73,7 +73,7 @@ function RecordPanel() {
 			<Button
 				onClick={() => void recording.startRecord()}
 				disabled={!preference.modelPath || recording.phase === 'starting' || (!recording.inputDevice && !recording.outputDevice)}
-				className="h-10 w-full rounded-xl disabled:opacity-40">
+				className="h-10 w-full disabled:opacity-40">
 				{recording.phase === 'starting' ? <Spinner className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
 				{m.startRecord()}
 			</Button>
@@ -100,23 +100,22 @@ function LinkPanel() {
 		const started = percent > 0
 		return (
 			<div className="flex w-full flex-col items-center gap-4 py-2.5">
-				<span className="relative flex h-12 w-12 items-center justify-center rounded-full bg-background/70 text-foreground shadow-sm">
-					<span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-foreground/5" />
+				<span className="flex h-12 w-12 items-center justify-center border border-line bg-paper text-ink shadow-hard-sm">
 					<Link2 className="h-5 w-5" />
 				</span>
 
 				<div className="w-full max-w-sm space-y-2">
 					<div className="flex items-baseline justify-between gap-3">
-						<span className="truncate text-[13px] font-medium text-foreground">{m.downloading({ progress: String(percent) })}</span>
-						<span className="shrink-0 font-mono text-[12px] tabular-nums text-muted-foreground">{started ? `${percent}%` : '—'}</span>
+						<span className="truncate text-[13px] font-medium text-ink">{m.downloading({ progress: String(percent) })}</span>
+						<span className="shrink-0 font-mono text-[12px] tabular-nums text-muted-ink">{started ? `${percent}%` : '—'}</span>
 					</div>
 
-					<div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+					<div className="h-1.5 w-full overflow-hidden border border-line bg-metal">
 						{started ? (
-							<div className="h-full rounded-full bg-foreground transition-[width] duration-300 ease-out" style={{ width: `${percent}%` }} />
+							<div className="signal-bar h-full transition-[width] duration-300 ease-out" style={{ width: `${percent}%` }} />
 						) : (
 							// Indeterminate: a short bar sweeping the track while we wait for the first byte.
-							<div className="download-sweep h-full w-1/3 rounded-full bg-foreground/70" />
+							<div className="download-sweep signal-bar h-full w-1/3" />
 						)}
 					</div>
 
@@ -136,7 +135,7 @@ function LinkPanel() {
 					variant="ghost"
 					size="sm"
 					onClick={() => link.cancelYtDlpDownload()}
-					className="h-8 rounded-full px-4 text-[13px] font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
+					className="h-8 px-4 text-[13px] font-medium text-muted-ink hover:bg-destructive/10 hover:text-destructive">
 					{m.cancel()}
 				</Button>
 			</div>
@@ -161,7 +160,7 @@ function LinkPanel() {
 						}}
 						// Short enough to stay fully readable when the window is narrow.
 						placeholder={link.queuedLinks.length ? m.pasteAnotherLink() : m.pasteMediaLink()}
-						className={cn('h-10 min-w-0 rounded-xl px-3.5 text-sm', link.audioUrl && 'pe-10')}
+						className={cn('h-10 min-w-0 px-3.5 text-sm', link.audioUrl && 'pe-10')}
 					/>
 					{/* The way to build a list by hand: park this link and type the next one. */}
 					{link.audioUrl && (
@@ -183,10 +182,10 @@ function LinkPanel() {
 					onClick={() => link.downloadAudio()}
 					disabled={!preference.modelPath || link.pendingLinks.length === 0}
 					// Wide enough for the count, so the box beside it never changes size.
-					className="h-10 w-32 shrink-0 rounded-xl px-4 disabled:opacity-40">
+					className="h-10 w-32 shrink-0 px-4 disabled:opacity-40">
 					{m.transcribe()}
 					{link.pendingLinks.length > 1 && (
-						<span className="rounded-full bg-primary-foreground/20 px-1.5 text-[11px] font-semibold tabular-nums">{link.pendingLinks.length}</span>
+						<span className="bg-on-signal/20 px-1.5 font-mono text-[11px] font-semibold tabular-nums">{link.pendingLinks.length}</span>
 					)}
 				</Button>
 			</motion.div>
@@ -198,7 +197,7 @@ function LinkPanel() {
 				{link.queuedLinks.length > 0 && (
 					<motion.ul key="queued-links" layout className="flex max-h-28 w-full flex-col gap-1 overflow-y-auto overscroll-contain">
 						<AnimatePresence initial={false}>
-							{link.queuedLinks.map((url) => (
+							{link.queuedLinks.map((url, index) => (
 								<motion.li
 									key={url}
 									layout
@@ -206,10 +205,13 @@ function LinkPanel() {
 									animate={{ height: 'auto', opacity: 1 }}
 									exit={{ height: 0, opacity: 0 }}
 									transition={{ duration: 0.18, ease: 'easeOut' }}
-									className="group shrink-0 overflow-hidden rounded-lg text-[13px] text-muted-foreground transition-colors duration-150 hover:bg-muted/60">
+									className="group shrink-0 overflow-hidden text-[13px] text-muted-ink transition-colors duration-150 hover:bg-metal/60">
 									<div className="flex items-center gap-2.5 px-2 py-1">
-										<Link2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
-										<span dir="ltr" className="min-w-0 flex-1 truncate text-start text-foreground/90">
+										<span aria-hidden className="w-5 shrink-0 font-mono text-[10px] tabular-nums text-muted-ink/60">
+											{String(index + 1).padStart(2, '0')}
+										</span>
+										<Link2 className="h-3.5 w-3.5 shrink-0 text-muted-ink/70" />
+										<span dir="ltr" className="min-w-0 flex-1 truncate text-start text-ink/90">
 											{url}
 										</span>
 										<button
@@ -228,7 +230,7 @@ function LinkPanel() {
 			</AnimatePresence>
 
 			<motion.div layout="position" className="flex flex-col items-center gap-3">
-				<p className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground/80 uppercase">{m.worksWith()}</p>
+				<p className="font-mono text-[11px] font-medium tracking-[0.08em] text-muted-ink uppercase">{m.worksWith()}</p>
 				<div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 text-muted-foreground/70">
 					{linkSources.map((source) => (
 						<Tooltip key={source.title}>
@@ -266,7 +268,7 @@ export default function IdleHero() {
 		// The extra bottom padding lifts the column above the true centre — optically centred reads better.
 		<div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-5 px-6 pt-4 pb-[30vh]">
 			{/* Joined source switcher: one control, three keys; the active source replaces the drop area. */}
-			<div className="mx-auto inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 p-1">
+			<div className="mx-auto inline-flex items-center gap-1 border border-line bg-metal p-1 shadow-hard-sm">
 				<Segment active={panel === 'none'} label={m.fromFile()} onClick={() => selectPanel('none')}>
 					<FolderOpen className="h-[18px] w-[18px]" />
 				</Segment>
@@ -291,24 +293,19 @@ export default function IdleHero() {
 							exit={{ opacity: 0, y: -6 }}
 							transition={{ duration: 0.18, ease: 'easeOut' }}
 							className={cn(
-								'group relative cursor-pointer overflow-hidden rounded-[1.25rem] border-2 border-dashed transition-colors duration-150',
-								dragging ? 'border-foreground/40' : 'border-border bg-muted/30 hover:border-foreground/25 hover:bg-muted/50',
+								'group relative cursor-pointer border-2 border-dashed transition-[background-color,border-color,box-shadow] duration-150',
+								dragging
+									? 'border-signal bg-signal/5 shadow-hard-accent'
+									: 'border-line bg-paper shadow-hard hover:border-muted-ink hover:bg-metal/40',
 							)}>
-							{/* The aurora is drag feedback only — at rest the zone stays a quiet surface. */}
-							<div
-								className={cn(
-									'aurora pointer-events-none absolute inset-0 transition-opacity duration-200',
-									dragging ? 'opacity-100' : 'opacity-0',
-								)}
-							/>
-
+							{/* Drag feedback is a solid Signal border, tint and hard accent shadow — no gradient overlay. */}
 							<div className="relative flex flex-col items-center gap-3.5 px-8 py-12 text-center">
-								<span className="flex h-12 w-12 items-center justify-center rounded-full bg-background/70 text-foreground shadow-sm">
+								<span className="flex h-12 w-12 items-center justify-center border border-line bg-metal text-ink shadow-hard-sm">
 									{collectingFolder ? <Spinner className="h-5 w-5" /> : <Upload className="h-5 w-5" />}
 								</span>
 								<div className="space-y-1">
-									<h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground">{m.dropFilesHere()}</h1>
-									<p className="text-[13px] text-muted-foreground">{m.orClickToBrowse()}</p>
+									<h1 className="text-xl font-semibold tracking-[-0.02em] text-ink">{m.dropFilesHere()}</h1>
+									<p className="text-[13px] text-muted-ink">{m.orClickToBrowse()}</p>
 								</div>
 							</div>
 						</motion.button>
@@ -320,7 +317,7 @@ export default function IdleHero() {
 							exit={{ opacity: 0, y: -6 }}
 							transition={{ duration: 0.18, ease: 'easeOut' }}
 							// Same footprint as the drop zone so the composition stays anchored.
-							className="flex min-h-[220px] w-full flex-col justify-center rounded-[1.25rem] border border-border bg-muted/30 px-7">
+							className="flex min-h-[220px] w-full flex-col justify-center border border-line bg-paper px-7 shadow-hard">
 							{panel === 'record' ? <RecordPanel /> : <LinkPanel />}
 						</motion.div>
 					)}

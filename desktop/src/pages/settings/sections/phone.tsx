@@ -257,17 +257,17 @@ export function PhoneSection({ pairingOpen, onPairingChange }: { pairingOpen: bo
 
 	return (
 		<div className="space-y-5">
-			<div className="overflow-hidden rounded-xl border border-border/60 bg-muted/20">
+			<div className="overflow-hidden rounded-none border border-line bg-metal/20 shadow-hard-sm">
 				<PhoneIllustration />
 				<div className="px-5 pb-5 text-center">
 					<h3 className="text-lg font-semibold tracking-tight">{m.phoneHeroTitle()}</h3>
-					<p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">{blurb}</p>
+					<p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-muted-ink">{blurb}</p>
 				</div>
 			</div>
 
 			<div className="space-y-2">
 				<div className="px-1">
-					<h3 className="text-[13px] font-medium">{m.phoneConnection()}</h3>
+					<h3 className="font-mono text-[11px] font-medium tracking-[0.08em] text-muted-ink uppercase">{m.phoneConnection()}</h3>
 				</div>
 				<SettingsGroup>
 					<SettingsRow label={m.allowPhoneRecordings()} description={m.phoneHandoffToggleInfo()} clampDescription={false}>
@@ -292,7 +292,7 @@ export function PhoneSection({ pairingOpen, onPairingChange }: { pairingOpen: bo
 							<Button
 								size="sm"
 								variant="ghost"
-								className="h-7 px-2 text-xs font-normal text-muted-foreground"
+								className="h-7 px-2 text-xs font-normal text-muted-ink"
 								title={m.revokeAllPhonesInfo()}
 								disabled={busy}
 								onClick={() => revoke()}>
@@ -307,19 +307,19 @@ export function PhoneSection({ pairingOpen, onPairingChange }: { pairingOpen: bo
 				) : (
 					status.devices.map((device) => (
 						<div key={device.id} className="flex items-center gap-3 px-4 py-3">
-							<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+							<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-none border border-line bg-metal text-muted-ink">
 								<Smartphone aria-hidden="true" className="h-4 w-4" />
 							</span>
 							<div className="min-w-0 flex-1">
 								<p className="truncate text-sm">{device.name}</p>
-								<p className="text-xs text-muted-foreground">
+								<p className="text-xs text-muted-ink">
 									{m.phonePairedOn({ date: new Date(device.pairedAt).toLocaleDateString(getLocale(), { dateStyle: 'medium' }) })}
 								</p>
 							</div>
 							<Button
 								size="sm"
 								variant="ghost"
-								className="h-7 shrink-0 px-2 text-xs font-normal text-muted-foreground"
+								className="h-7 shrink-0 px-2 text-xs font-normal text-muted-ink"
 								aria-label={m.phoneRevokeDeviceNamed({ name: device.name })}
 								disabled={busy}
 								onClick={() => revoke(device.id)}>
@@ -331,7 +331,7 @@ export function PhoneSection({ pairingOpen, onPairingChange }: { pairingOpen: bo
 			</SettingsGroup>
 
 			{error && (
-				<p role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-xs text-destructive">
+				<p role="alert" className="rounded-none border border-destructive/40 bg-destructive/5 px-4 py-3 text-xs text-destructive">
 					{error}
 				</p>
 			)}
@@ -339,15 +339,15 @@ export function PhoneSection({ pairingOpen, onPairingChange }: { pairingOpen: bo
 			{status.enabled && (
 				<SettingsGroup title={m.phoneActivity()}>
 					<div role="status" className="flex items-center gap-3 px-4 py-3">
-						<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+						<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-none border border-line bg-metal text-muted-ink">
 							{activityState.busy ? <Spinner /> : <Smartphone aria-hidden="true" className="h-4 w-4" />}
 						</span>
-						<p className={`text-xs leading-relaxed ${activityState.failed ? 'text-destructive' : 'text-muted-foreground'}`}>{activityState.text}</p>
+						<p className={`text-xs leading-relaxed ${activityState.failed ? 'text-destructive' : 'text-muted-ink'}`}>{activityState.text}</p>
 					</div>
 				</SettingsGroup>
 			)}
 
-			<p className="flex items-start gap-2 px-1 text-xs leading-relaxed text-muted-foreground">
+			<p className="flex items-start gap-2 px-1 text-xs leading-relaxed text-muted-ink">
 				<ShieldCheck aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
 				{m.phoneHandoffRelayNote()}
 			</p>

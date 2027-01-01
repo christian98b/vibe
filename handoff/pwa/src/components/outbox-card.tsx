@@ -48,39 +48,39 @@ export function OutboxCard({ entries, activeId, busy, persisted, onSendNow, onDe
 	const waiting = entries.length
 
 	return (
-		<Card className="stagger-in mb-4 border-primary/30">
-			<CardContent className="space-y-3 pt-6">
-				<div className="flex items-start justify-between gap-3">
+		<Card className="stagger-in mb-4 border-line bg-paper shadow-hard">
+			<CardContent className="space-y-4 p-5">
+				<div className="flex items-start justify-between gap-3 border-b border-line pb-4">
 					<div>
-						<h2 className="text-base font-semibold">
+						<h2 className="text-xl font-bold leading-tight tracking-tight text-ink">
 							{waiting === 1 ? '1 recording waiting to send' : `${waiting} recordings waiting to send`}
 						</h2>
-						<p className="mt-1 text-xs text-muted-foreground">
+						<p className="mt-2 text-sm leading-relaxed text-muted-ink">
 							Saved on this phone. They stay here until your desktop confirms it has them.
 						</p>
 					</div>
-					{busy && <Spinner className="mt-1 size-4 shrink-0" />}
+					{busy ? <Spinner className="mt-1 size-4 shrink-0" /> : <span aria-hidden className="mt-1.5 size-2.5 shrink-0 rounded-full bg-signal" />}
 				</div>
 
 				{!persisted && (
-					<div className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3">
+					<div className="flex items-start gap-2 rounded-none border border-destructive bg-metal p-3 shadow-hard-sm">
 						<AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
-						<p className="text-xs">
-							This browser has not granted permanent storage, so it may clear these recordings if space runs low. Add the app to
-							your home screen, or send them soon.
+						<p className="text-xs leading-relaxed text-ink">
+							This browser has not granted permanent storage, so it may clear these recordings if space runs low. Add the app to your home screen,
+							or send them soon.
 						</p>
 					</div>
 				)}
 
-				<ul className="divide-y divide-border">
+				<ul className="divide-y divide-line border-y border-line">
 					{entries.map((entry) => {
 						const sending = entry.id === activeId && busy
 						return (
-							<li key={entry.id} className="flex items-center gap-3 py-2.5">
-								<Clock className="size-4 shrink-0 text-muted-foreground" />
+							<li key={entry.id} className="flex min-h-16 items-center gap-3 py-3">
+								<Clock className="size-4 shrink-0 text-muted-ink" />
 								<div className="min-w-0 flex-1">
-									<p className="truncate text-sm">{relativeTime(entry.createdAt)}</p>
-									<p className="truncate text-xs text-muted-foreground">
+									<p className="break-words text-sm font-medium text-ink">{relativeTime(entry.createdAt)}</p>
+									<p className="mt-1 break-words font-mono text-[10px] leading-relaxed tracking-[0.08em] text-muted-ink uppercase">
 										{formatSize(entry.size)}
 										{entry.lang ? ` · ${entry.lang}` : ''}
 										{entry.attempts > 0 ? ` · ${entry.attempts} ${entry.attempts === 1 ? 'try' : 'tries'}` : ''}
@@ -88,8 +88,9 @@ export function OutboxCard({ entries, activeId, busy, persisted, onSendNow, onDe
 									</p>
 								</div>
 								<Button
-									variant="ghost"
+									variant="outline"
 									size="icon"
+									className="size-11 shrink-0"
 									aria-label="Delete recording"
 									disabled={sending}
 									onClick={() => onDelete(entry.id)}>
@@ -100,7 +101,7 @@ export function OutboxCard({ entries, activeId, busy, persisted, onSendNow, onDe
 					})}
 				</ul>
 
-				<Button className="h-12 w-full" disabled={busy} onClick={onSendNow}>
+				<Button className="h-12 w-full shadow-hard" disabled={busy} onClick={onSendNow}>
 					<Send />
 					{busy ? 'Sending…' : 'Send now'}
 				</Button>

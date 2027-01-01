@@ -41,19 +41,23 @@ function ViewOptions({ options }: { options: TranscriptViewOptions }) {
 			<Tooltip>
 				<TooltipTrigger asChild>
 					<PopoverTrigger asChild>
-						<Button variant="ghost" size="sm" className="rounded-full px-3 text-[13px] font-medium" aria-label={m.viewOptions()}>
+						<Button
+							variant="ghost"
+							size="sm"
+							className="rounded-none border border-line bg-paper px-3 text-[12px] font-medium text-ink hover:bg-metal"
+							aria-label={m.viewOptions()}>
 							<Settings2 className="h-3.5 w-3.5" />
 						</Button>
 					</PopoverTrigger>
 				</TooltipTrigger>
 				<TooltipContent>{m.viewOptions()}</TooltipContent>
 			</Tooltip>
-			<PopoverContent align="end" className="w-72 rounded-2xl p-4">
-				<p className="mb-2 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{m.viewOptions()}</p>
+			<PopoverContent align="end" className="w-72 rounded-none border-line bg-paper p-4 text-ink shadow-hard">
+				<p className="mb-2 font-mono text-[10px] font-medium tracking-[0.08em] text-muted-ink uppercase">{m.viewOptions()}</p>
 				<div className="space-y-3">
 					<div className="space-y-1.5">
-						<span className="text-sm text-foreground">{m.linesLayout()}</span>
-						<div className="inline-flex w-full items-center gap-1 rounded-full border border-border bg-muted/50 p-1">
+						<span className="text-sm text-ink">{m.linesLayout()}</span>
+						<div className="inline-flex w-full items-center gap-1 rounded-none border border-line bg-metal p-1">
 							{LINES.map((lines) => (
 								<button
 									key={lines.value}
@@ -61,8 +65,10 @@ function ViewOptions({ options }: { options: TranscriptViewOptions }) {
 									aria-pressed={options.lines === lines.value}
 									onClick={() => options.setLines(lines.value)}
 									className={cn(
-										'flex-1 cursor-pointer rounded-full py-1 text-[12px] font-medium transition-colors duration-150',
-										options.lines === lines.value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+										'flex-1 cursor-pointer rounded-none border border-transparent px-2 py-1 font-mono text-[10px] font-medium tracking-[0.08em] uppercase transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal',
+										options.lines === lines.value
+											? 'border-line bg-paper text-ink shadow-hard-sm'
+											: 'text-muted-ink hover:bg-paper hover:text-ink',
 									)}>
 									{lines.label()}
 								</button>
@@ -70,27 +76,27 @@ function ViewOptions({ options }: { options: TranscriptViewOptions }) {
 						</div>
 					</div>
 					<div className="space-y-1.5">
-						<span className="text-sm text-foreground">{m.textSize()}</span>
-						<div className="inline-flex w-full items-center gap-1 rounded-full border border-border bg-muted/50 p-1">
+						<span className="text-sm text-ink">{m.textSize()}</span>
+						<div className="inline-flex w-full items-center gap-1 rounded-none border border-line bg-metal p-1">
 							{TEXT_SIZES.map((size) => (
 								<button
 									key={size.value}
 									type="button"
 									onClick={() => options.setTextSize(size.value)}
 									className={cn(
-										'flex-1 cursor-pointer rounded-full py-1 text-[12px] font-medium transition-colors duration-150',
+										'flex-1 cursor-pointer rounded-none border border-transparent px-2 py-1 font-mono text-[10px] font-medium tracking-[0.08em] uppercase transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal',
 										options.textSize === size.value
-											? 'bg-background text-foreground shadow-sm'
-											: 'text-muted-foreground hover:text-foreground',
+											? 'border-line bg-paper text-ink shadow-hard-sm'
+											: 'text-muted-ink hover:bg-paper hover:text-ink',
 									)}>
 									{size.label()}
 								</button>
 							))}
 						</div>
 					</div>
-					<div className="flex items-center justify-between gap-4 border-t border-border pt-3">
-						<span className="text-sm text-foreground">{m.textDirection()}</span>
-						<div className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 p-1">
+					<div className="flex items-center justify-between gap-4 border-t border-line pt-3">
+						<span className="text-sm text-ink">{m.textDirection()}</span>
+						<div className="inline-flex items-center gap-1 rounded-none border border-line bg-metal p-1">
 							{(['ltr', 'rtl'] as const).map((value) => (
 								<button
 									key={value}
@@ -99,10 +105,10 @@ function ViewOptions({ options }: { options: TranscriptViewOptions }) {
 									aria-pressed={preference.textAreaDirection === value}
 									onClick={() => preference.setTextAreaDirection(value)}
 									className={cn(
-										'flex h-6 w-8 cursor-pointer items-center justify-center rounded-full transition-colors duration-150',
+										'flex h-7 w-8 cursor-pointer items-center justify-center rounded-none border border-transparent transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal',
 										preference.textAreaDirection === value
-											? 'bg-background text-foreground shadow-sm'
-											: 'text-muted-foreground hover:text-foreground',
+											? 'border-line bg-paper text-ink shadow-hard-sm'
+											: 'text-muted-ink hover:bg-paper hover:text-ink',
 									)}>
 									{value === 'ltr' ? <PilcrowRight className="h-3.5 w-3.5" /> : <PilcrowLeft className="h-3.5 w-3.5" />}
 								</button>
@@ -111,11 +117,11 @@ function ViewOptions({ options }: { options: TranscriptViewOptions }) {
 					</div>
 
 					<div className="flex items-center justify-between gap-4">
-						<span className="text-sm text-foreground">{m.showTimestamps()}</span>
+						<span className="text-sm text-ink">{m.showTimestamps()}</span>
 						<Switch checked={options.showTimestamps} onCheckedChange={options.setShowTimestamps} />
 					</div>
 					<div className="flex items-center justify-between gap-4">
-						<span className="text-sm text-foreground">{m.showSpeakers()}</span>
+						<span className="text-sm text-ink">{m.showSpeakers()}</span>
 						<Switch checked={options.showSpeakers} onCheckedChange={options.setShowSpeakers} />
 					</div>
 				</div>
@@ -163,7 +169,11 @@ function SummaryMenu({ job, tab, setTab }: { job: Job | null; tab: TranscriptTab
 				<Tooltip>
 					<TooltipTrigger asChild>
 						<PopoverTrigger asChild>
-							<Button variant="ghost" size="sm" className="rounded-full px-3 text-[13px] font-medium" aria-label={actionLabel}>
+							<Button
+								variant="ghost"
+								size="sm"
+								className="rounded-none border border-line bg-paper px-3 text-[12px] font-medium text-ink hover:bg-metal"
+								aria-label={actionLabel}>
 								{summarizing ? <Spinner className="h-3.5 w-3.5" /> : <NotebookPen className="h-3.5 w-3.5" />}
 								{actionLabel}
 							</Button>
@@ -171,20 +181,20 @@ function SummaryMenu({ job, tab, setTab }: { job: Job | null; tab: TranscriptTab
 					</TooltipTrigger>
 					<TooltipContent>{actionLabel}</TooltipContent>
 				</Tooltip>
-				<PopoverContent align="end" className="w-64 rounded-2xl p-4">
-					<p className="mb-2 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{m.aiSection()}</p>
+				<PopoverContent align="end" className="w-64 rounded-none border-line bg-paper p-4 text-ink shadow-hard">
+					<p className="mb-2 font-mono text-[10px] font-medium tracking-[0.08em] text-muted-ink uppercase">{m.aiSection()}</p>
 
 					<div className="space-y-3">
 						{hasSummary && (
-							<div className="inline-flex w-full items-center gap-1 rounded-full border border-border bg-muted/50 p-1">
+							<div className="inline-flex w-full items-center gap-1 rounded-none border border-line bg-metal p-1">
 								{(['transcript', 'summary'] as const).map((value) => (
 									<button
 										key={value}
 										type="button"
 										onClick={() => setTab(value)}
 										className={cn(
-											'flex-1 cursor-pointer rounded-full py-1 text-[12px] font-medium transition-colors duration-150',
-											tab === value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+											'flex-1 cursor-pointer rounded-none border border-transparent px-2 py-1 font-mono text-[10px] font-medium tracking-[0.08em] uppercase transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal',
+											tab === value ? 'border-line bg-paper text-ink shadow-hard-sm' : 'text-muted-ink hover:bg-paper hover:text-ink',
 										)}>
 										{value === 'transcript' ? m.segmentsTab() : m.summaryTab()}
 									</button>
@@ -192,14 +202,14 @@ function SummaryMenu({ job, tab, setTab }: { job: Job | null; tab: TranscriptTab
 							</div>
 						)}
 
-						<div className={cn('space-y-0.5', hasSummary && 'border-t border-border pt-2')}>
+						<div className={cn('space-y-0.5', hasSummary && 'border-t border-line pt-2')}>
 							{canSummarize && (
 								<button
 									type="button"
 									disabled={summarizing}
 									onClick={() => run()}
-									className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-start text-sm text-foreground transition-colors duration-150 hover:bg-muted/70 disabled:pointer-events-none disabled:opacity-50">
-									<Sparkles className="h-3.5 w-3.5 text-muted-foreground" />
+									className="flex w-full cursor-pointer items-center gap-2.5 rounded-none border border-transparent px-2 py-2 text-start text-sm text-ink transition-colors duration-150 hover:border-line hover:bg-metal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal disabled:pointer-events-none disabled:opacity-50">
+									<Sparkles className="h-3.5 w-3.5 text-muted-ink" />
 									{summaryError ? m.retrySummary() : hasSummary ? m.regenerateSummary() : m.summarizeTranscript()}
 								</button>
 							)}
@@ -211,8 +221,8 @@ function SummaryMenu({ job, tab, setTab }: { job: Job | null; tab: TranscriptTab
 										setOpen(false)
 										setPromptOpen(true)
 									}}
-									className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-start text-sm text-foreground transition-colors duration-150 hover:bg-muted/70 disabled:pointer-events-none disabled:opacity-50">
-									<Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+									className="flex w-full cursor-pointer items-center gap-2.5 rounded-none border border-transparent px-2 py-2 text-start text-sm text-ink transition-colors duration-150 hover:border-line hover:bg-metal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal disabled:pointer-events-none disabled:opacity-50">
+									<Pencil className="h-3.5 w-3.5 text-muted-ink" />
 									{m.customizeSummary()}
 								</button>
 							)}
@@ -299,7 +309,7 @@ export default function TranscriptToolbar({
 
 	return (
 		<>
-			<div className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-1 border-b border-border bg-background/85 px-4 backdrop-blur-md">
+			<div className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-1 border-b border-line bg-paper px-4 text-ink">
 				<AnimatePresence initial={false} mode="wait">
 					{searching ? (
 						<motion.div
@@ -309,7 +319,7 @@ export default function TranscriptToolbar({
 							exit={{ opacity: 0, y: -4 }}
 							transition={{ duration: 0.15, ease: 'easeOut' }}
 							className="flex w-full items-center gap-2">
-							<Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+							<Search className="h-4 w-4 shrink-0 text-muted-ink" />
 							<input
 								ref={searchRef}
 								autoFocus
@@ -321,9 +331,13 @@ export default function TranscriptToolbar({
 								onChange={(event) => setQuery(event.target.value)}
 								onKeyDown={(event) => event.key === 'Escape' && closeSearch()}
 								placeholder={m.searchTranscript()}
-								className="h-9 w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+								className="h-9 w-full rounded-none border border-line bg-paper px-2 text-sm text-ink shadow-hard-sm placeholder:text-muted-ink focus:border-signal focus:outline-none focus:ring-2 focus:ring-signal/25"
 							/>
-							<Button variant="ghost" size="iconSm" onClick={closeSearch} className="rounded-full">
+							<Button
+								variant="ghost"
+								size="iconSm"
+								onClick={closeSearch}
+								className="rounded-none border border-line bg-paper text-ink hover:bg-metal">
 								<X className="h-4 w-4" />
 							</Button>
 						</motion.div>
@@ -339,7 +353,10 @@ export default function TranscriptToolbar({
 								/* A batch: the same word, with everything that writes files behind it. */
 								<DropdownMenu>
 									<DropdownMenuTrigger asChild>
-										<Button variant="ghost" size="sm" className="rounded-full px-3 text-[13px] font-medium">
+										<Button
+											variant="ghost"
+											size="sm"
+											className="rounded-none border border-line bg-paper px-3 text-[12px] font-medium text-ink hover:bg-metal">
 											<Download className="h-3.5 w-3.5" />
 											{m.exportDialogTitle()}
 											<ChevronDown className="h-3 w-3 opacity-70" />
@@ -357,7 +374,7 @@ export default function TranscriptToolbar({
 											onClick={() => window.dispatchEvent(new CustomEvent('vibe:open-settings', { detail: { scrollTo: 'auto-export' } }))}
 											className="flex items-center justify-between gap-3">
 											<span className="shrink-0 whitespace-nowrap">{m.autoExport()}</span>
-											<span className="truncate text-[11px] text-muted-foreground">
+											<span className="truncate text-[11px] text-muted-ink">
 												{autoExport.enabled
 													? `${m.autoExportOn()} · ${autoExport.formats.map((format) => (format === 'normal' ? 'TXT' : format.toUpperCase())).join(', ')}`
 													: m.autoExportOff()}
@@ -371,7 +388,7 @@ export default function TranscriptToolbar({
 									size="sm"
 									onClick={openExport}
 									disabled={!hasExportContent}
-									className="rounded-full px-3 text-[13px] font-medium">
+									className="rounded-none border border-line bg-paper px-3 text-[12px] font-medium text-ink hover:bg-metal">
 									<Download className="h-3.5 w-3.5" />
 									{m.exportDialogTitle()}
 								</Button>
@@ -382,7 +399,7 @@ export default function TranscriptToolbar({
 								size="sm"
 								onClick={() => setSearching(true)}
 								disabled={!hasText}
-								className="rounded-full px-3 text-[13px] font-medium">
+								className="rounded-none border border-line bg-paper px-3 text-[12px] font-medium text-ink hover:bg-metal">
 								<Search className="h-3.5 w-3.5" />
 							</Button>
 
@@ -397,11 +414,17 @@ export default function TranscriptToolbar({
 										size="sm"
 										onClick={queue.cancelAll}
 										disabled={queue.isAborting}
-										className={cn('rounded-full px-3 text-[13px] font-medium text-muted-foreground hover:text-destructive')}>
+										className={cn(
+											'rounded-none border border-line bg-paper px-3 text-[12px] font-medium text-muted-ink hover:border-destructive hover:bg-paper hover:text-destructive',
+										)}>
 										{queue.isAborting ? m.aborting() : m.cancel()}
 									</Button>
 								)}
-								<Button variant="ghost" size="sm" onClick={startNew} className="rounded-full px-3 text-[13px] font-medium">
+								<Button
+									variant="ghost"
+									size="sm"
+									onClick={startNew}
+									className="rounded-none border border-signal bg-signal px-3 text-[12px] font-medium text-on-signal shadow-hard-sm hover:bg-signal/90 hover:text-on-signal">
 									<Plus className="h-3.5 w-3.5" />
 									{m.newSession()}
 								</Button>

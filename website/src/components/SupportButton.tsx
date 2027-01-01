@@ -10,8 +10,8 @@ export default function SupportButton({ onOpenKofi }: SupportButtonProps) {
 	return (
 		<Button
 			onClick={onOpenKofi}
-			className="cursor-pointer border-0 bg-rose-500 text-white shadow-[0_2px_12px_rgb(244_63_94/0.35)] transition-colors hover:bg-rose-600 dark:bg-rose-500 dark:text-white dark:hover:bg-rose-400">
-			<Heart className="size-4 fill-white text-white" />
+			className="cursor-pointer rounded-none border border-ink bg-signal text-on-signal shadow-hard-sm transition-[box-shadow,background-color] duration-150 hover:bg-signal/90 hover:shadow-hard">
+			<Heart className="size-4 fill-current text-current" />
 			{m['support-project']()}
 		</Button>
 	)

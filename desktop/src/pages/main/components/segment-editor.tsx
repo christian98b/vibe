@@ -159,7 +159,7 @@ export function SegmentEditor({ initialText, caret, textSizeClassName, onCommit,
 			onBlur={() => commit()}
 			onKeyDown={onKeyDown}
 			className={cn(
-				'block w-full resize-none overflow-hidden rounded-md border-0 bg-transparent p-0 text-foreground outline-none focus:outline-none focus:ring-0',
+				'block w-full resize-none overflow-hidden rounded-none border border-line bg-paper px-2 py-1 text-ink shadow-hard-sm outline-none transition-[border-color,box-shadow] duration-150 focus:border-signal focus:outline-none focus:ring-2 focus:ring-signal/25 motion-reduce:transition-none',
 				textSizeClassName,
 			)}
 		/>

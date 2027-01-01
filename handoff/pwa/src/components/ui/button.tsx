@@ -5,21 +5,23 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '~/lib/style'
 
 const buttonVariants = cva(
-	'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold cursor-pointer transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/80 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+	'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-none border text-sm font-semibold cursor-pointer transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
 	{
 		variants: {
 			variant: {
-				default: 'bg-primary text-primary-foreground shadow-xs hover:bg-primary/90',
-				destructive: 'bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90',
-				outline: 'border border-input/75 bg-card text-foreground shadow-xs hover:bg-accent/65',
-				secondary: 'bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/86',
-				ghost: 'hover:bg-accent/65 hover:text-accent-foreground',
-				link: 'text-primary underline-offset-4 hover:underline',
+				default: 'border-ink bg-signal text-on-signal shadow-hard-sm hover:bg-signal/90 active:translate-y-[2px] active:shadow-none',
+				destructive:
+					'border-destructive bg-destructive text-destructive-foreground shadow-hard-sm hover:bg-destructive/90 active:translate-y-[2px] active:shadow-none',
+				outline: 'border-line bg-card text-foreground shadow-hard-sm hover:bg-accent active:translate-y-[2px] active:shadow-none',
+				secondary:
+					'border-line bg-secondary text-secondary-foreground shadow-hard-sm hover:bg-secondary/80 active:translate-y-[2px] active:shadow-none',
+				ghost: 'border-transparent hover:bg-accent hover:text-accent-foreground',
+				link: 'border-transparent text-foreground underline decoration-signal decoration-2 underline-offset-4 hover:decoration-ink',
 			},
 			size: {
 				default: 'h-11 px-4 py-2 text-sm',
-				sm: 'h-9 rounded-lg px-3 text-sm',
-				lg: 'h-12 rounded-xl px-8 text-lg',
+				sm: 'h-9 px-3 text-sm',
+				lg: 'h-12 px-8 text-lg',
 				icon: 'h-10 w-10',
 				iconSm: 'h-8 w-8',
 			},
