@@ -11,7 +11,7 @@ the current release procedure below instead of repeating the bootstrap steps.
 
 ## Current releases: Windows and Linux, each dual-architecture
 
-The current pins are app `3.6.3`, server `v0.8.2`, and GGML
+The current pins are app `3.6.4`, server `v0.8.2`, and GGML
 `libraries-ggml-v0.22.0-r12`. For each new release line:
 
 1. Dispatch **Build Server Libs** and verify the four archives (Windows x64/ARM64,
