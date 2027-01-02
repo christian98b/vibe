@@ -37,13 +37,13 @@ pub fn is_background_launch() -> bool {
     is_background_args(std::env::args().skip(1))
 }
 
-fn is_cli_args(args: impl IntoIterator<Item = String>) -> bool {
-    // Deep links and "Open with" file launches arrive as ordinary argv entries and must stay in
-    // GUI mode: the window handles them. Anything else that is not the autostart flag is a real
-    // subcommand and selects CLI mode.
+/// The first argument decides: a command or a flag is for the CLI, a media file or a `vibe://` link
+/// is something to open in the app. Deep links and "Open with" file launches stay in GUI mode:
+/// the window handles them, judged by name so a file that has since moved still brings up the app.
+pub fn is_cli_args(args: impl IntoIterator<Item = String>) -> bool {
     args.into_iter()
-        .filter(|arg| !arg.starts_with("vibe://") && !std::path::Path::new(arg).exists())
-        .any(|arg| arg != AUTOSTART_ARG)
+        .find(|arg| arg != AUTOSTART_ARG)
+        .is_some_and(|first| !crate::opened::is_openable(&first))
 }
 
 fn is_background_args(args: impl IntoIterator<Item = String>) -> bool {
@@ -175,6 +175,22 @@ mod tests {
         assert!(!is_background_args(args(&["transcribe"])));
         assert!(is_cli_args(args(&["transcribe"])));
         assert!(is_cli_args(args(&[AUTOSTART_ARG, "transcribe"])));
+    }
+
+    #[test]
+    fn a_file_or_a_link_opens_the_app() {
+        assert!(!is_cli_args(args(&["C:\\Users\\a b\\interview.MP3"])));
+        assert!(!is_cli_args(args(&["a.wav", "b.mp4"])));
+        assert!(!is_cli_args(args(&["vibe://download/?url=https://huggingface.co/a/b.bin"])));
+    }
+
+    #[test]
+    fn every_command_keeps_its_cli_mode_even_with_a_media_file() {
+        assert!(is_cli_args(args(&["transcribe", "model.bin", "audio.mp3"])));
+        assert!(is_cli_args(args(&["--verbose", "transcribe", "model.bin", "audio.mp3"])));
+        for first in ["serve", "pull", "devices", "help", "--help", "--version", "unknown"] {
+            assert!(is_cli_args(args(&[first])), "{first}");
+        }
     }
 
     #[test]

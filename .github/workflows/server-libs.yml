@@ -31,6 +31,7 @@ jobs:
           - runner: windows-11-arm
             windows_lib_flavor: msvc
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
@@ -94,6 +95,7 @@ jobs:
           - runner: ubuntu-22.04
           - runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable

@@ -72,9 +72,13 @@
 		],
 		"externalBin": [
 			"binaries/vibe-server"
-		]
+		],
+		"resources": { "../../server/crates/zipformer-rs/LICENSE-TINYASR": "licenses/TinyASR.txt" }
 	},
 	"plugins": {
+		"fs": {
+			"requireLiteralLeadingDot": false
+		},
 		"updater": {
 			"pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY1RjNDNzgzQzgyMzA5MTYKUldRV0NTUElnOGZ6OWM2b2dxMzg2MEhwVDB1N0RscEdleWFtLzdqV2xISE90eGd3NnZMa3B2UVQK",
 			"endpoints": [

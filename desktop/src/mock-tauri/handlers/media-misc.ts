@@ -6,11 +6,12 @@ let tempPathCounter = 0
 
 const YTDLP_TICKS = 20
 const YTDLP_TICK_MS = 100
+let jsRuntimeInstalled = false
 
 // Module-level mock state (survives across invokes for the lifetime of the page).
 let dictationIndicatorEnabled = false
 let meetingDetectionEnabled = false
-let meetingPromptState: { source: 'meet' | 'zoom' | 'teams' } | null = null
+let meetingPromptState: { source: 'meet' | 'zoom' | 'teams' | 'calvideo' } | null = null
 
 function sleep(ms: number) {
 	return new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -45,22 +46,25 @@ export const mediaMiscHandlers: CommandHandlerMap = {
 
 	// --- App / process misc -----------------------------------------------------
 
-	get_argv: () => [] as string[],
+	take_opened: () => [] as string[],
 	is_online: () => true,
 	is_crashed_recently: () => false,
 	rename_crash_file: () => undefined,
 
 	// --- Paths / files ----------------------------------------------------------
 
+	// The browser cannot list installed fonts.
+	find_system_font: () => null,
+
+	missing_files: () => [] as string[],
+
 	glob_files: (args) => {
 		const folder = String(args?.folder ?? '')
 		const patterns = Array.isArray(args?.patterns) ? (args.patterns as unknown[]).map(String) : []
-		const recursive = Boolean(args?.recursive)
 		const prefix = folder.replace(/\/+$/, '')
 
 		return [...virtualFs.keys()].filter((path) => {
 			if (!path.startsWith(`${prefix}/`)) return false
-			if (!recursive && dirname(path) !== prefix) return false
 			if (patterns.length === 0) return true
 			return patterns.some((pattern) => {
 				const ext = pattern.replace(/^\*?\.?/, '').toLowerCase()
@@ -68,6 +72,8 @@ export const mediaMiscHandlers: CommandHandlerMap = {
 			})
 		})
 	},
+
+	is_folder_available: (args) => [...virtualFs.keys()].some((path) => path.startsWith(`${String(args?.path ?? '')}/`)),
 
 	get_save_path: (args) => {
 		const targetExt = String(args?.targetExt ?? 'txt')
@@ -102,10 +108,33 @@ export const mediaMiscHandlers: CommandHandlerMap = {
 	pick_media_paths: async () => null,
 
 	set_tray: async () => null,
+	set_settings_menu: async () => null,
+
+	prepare_js_runtime: async () => {
+		if (jsRuntimeInstalled) return true
+		let cancelled = false
+		const unsub = onMockEvent('ytdlp-cancel', () => {
+			cancelled = true
+		})
+		try {
+			for (let tick = 0; tick <= YTDLP_TICKS && !cancelled; tick += 1) {
+				emitMockEvent('js-runtime-progress', (tick / YTDLP_TICKS) * 100)
+				await sleep(YTDLP_TICK_MS)
+			}
+			jsRuntimeInstalled = !cancelled
+			return jsRuntimeInstalled
+		} finally {
+			unsub()
+		}
+	},
 
 	download_audio: async (args) => {
 		// A link with "fail" in it stands in for a site yt-dlp cannot fetch.
 		if (String(args?.url ?? '').includes('fail')) throw new Error(`[mock] yt-dlp could not download ${String(args?.url)}`)
+		// A YouTube link with "403" in it works only with the JavaScript runtime.
+		if (String(args?.url ?? '').includes('403') && !jsRuntimeInstalled) {
+			throw 'WARNING: [youtube] No supported JavaScript runtime could be found\nERROR: unable to download video data: HTTP Error 403: Forbidden'
+		}
 		const outPath = String(args?.outPath ?? `${APP_LOCAL_DATA}/tmp.m4a`)
 		let cancelled = false
 		const unsub = onMockEvent('ytdlp-cancel', () => {

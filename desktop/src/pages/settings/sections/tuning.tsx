@@ -39,7 +39,6 @@ export function TuningSection({ vm, onOpenWhisper, onOpenAudio }: { vm: Settings
 					}
 					description={m.whisperOptionsInfo()}
 					icon={<ChevronRight className="h-4 w-4 rtl:rotate-180" />}
-					activateOnClick
 					onClick={onOpenWhisper}
 				/>
 				<ActionRow
@@ -51,7 +50,6 @@ export function TuningSection({ vm, onOpenWhisper, onOpenAudio }: { vm: Settings
 					}
 					description={m.audioProcessingInfo()}
 					icon={<ChevronRight className="h-4 w-4 rtl:rotate-180" />}
-					activateOnClick
 					onClick={onOpenAudio}
 				/>
 			</SettingsGroup>

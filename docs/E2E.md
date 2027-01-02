@@ -15,6 +15,7 @@ chore e2e js 'return document.body.innerText.slice(0, 300)'
 chore e2e click 'button[aria-label="Settings"]'
 chore e2e shot /tmp/x.png  # then Read the image
 chore e2e csp              # CSP violations in every window; exit 1 if any
+chore e2e animations       # endless animations in every window; exit 1 if any. An idle screen has none
 ```
 
 Other commands: `use <window>`, `text <css>`, `type <css> <text>`, `wait <css> [seconds]`, `end`.
@@ -31,6 +32,12 @@ Other commands: `use <window>`, `text <css>`, `type <css> <text>`, `wait <css> [
 - Own build folder `target/e2e`.
 - The driver is behind the cargo feature `e2e`. A normal or release build does not compile it.
 - Listens on loopback only.
+
+## Runs in the background (macOS)
+
+The test app never takes focus and its windows are invisible, so it does not disturb whoever is using
+the Mac. Clicks, typing and `shot` work as usual. Native dialogs still appear on screen. To see the
+windows: `VIBE_E2E_FOREGROUND=1 chore e2e-app`.
 
 ## Clean install
 
@@ -52,13 +59,12 @@ Give the app a file (same as dropping it on the window; transcription starts):
 chore e2e js "window.__TAURI__.event.emit('tauri://drag-drop', {paths:['$PWD/server/fixtures/single.wav'], position:{x:300,y:300}}); return 1"
 ```
 
-Deep link. The OS routes `vibe://` to the installed app, so send the event the app listens to:
+Deep link, or a file opened with Vibe. The OS routes both to the installed app, so start the test build a
+second time; it hands its arguments to the running one and leaves:
 
 ```sh
-# macOS
-chore e2e js "window.__TAURI__.event.emit('deep-link://new-url', ['vibe://download/?url=https://…']); return 1"
-# Windows / Linux
-chore e2e js "window.__TAURI__.event.emit('single-instance', ['vibe', 'vibe://download/?url=https://…']); return 1"
+target/e2e/debug/vibe 'vibe://download/?url=https://…'
+target/e2e/debug/vibe "$PWD/server/fixtures/single.wav"
 ```
 
 Native dialogs (`ask`, `confirm`, save panels) are not in the webview. On macOS read and click them

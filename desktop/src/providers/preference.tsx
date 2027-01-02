@@ -1,11 +1,11 @@
 import { ReactNode, SetStateAction, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
-import { load } from '@tauri-apps/plugin-store'
 import * as config from '~/lib/config'
 import { DEFAULT_AUTO_EXPORT, type AutoExportSettings } from '~/lib/auto-export'
+import { validEntries, type DictionaryEntry } from '~/lib/dictionary'
 import { CONFIG_KEYS } from '~/lib/config-keys'
 import { KEEP_AWAKE, startKeepAwake, stopKeepAwake } from '~/lib/keep-awake'
-import { usePersisted, writeConfigNow } from '~/lib/config-store'
+import { deleteConfig, openConfigStore, usePersisted, writeConfigNow } from '~/lib/config-store'
 import { TextFormat } from '~/components/format-select'
 import { ModifyState } from '~/lib/types'
 import { supportedLanguages } from '~/lib/i18n'
@@ -40,10 +40,6 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
 	theme: 'light',
 	showTimestamps: false,
 	showSpeakers: true,
-}
-
-export interface AdvancedTranscribeOptions {
-	includeSubFolders: boolean
 }
 
 // Define the type of preference
@@ -97,9 +93,6 @@ export interface Preference {
 	ytDlpDeclinedVersion: string | null
 	setYtDlpDeclinedVersion: ModifyState<string | null>
 
-	advancedTranscribeOptions: AdvancedTranscribeOptions
-	setAdvancedTranscribeOptions: ModifyState<AdvancedTranscribeOptions>
-
 	diarizeEnabled: boolean
 	setDiarizeEnabled: ModifyState<boolean>
 	stableTimestampsEnabled: boolean
@@ -110,6 +103,9 @@ export interface Preference {
 	setExportOptions: ModifyState<ExportOptions>
 	autoExport: AutoExportSettings
 	setAutoExport: ModifyState<AutoExportSettings>
+	/** Replacements for new transcripts and dictation, the newest first. */
+	dictionary: DictionaryEntry[]
+	setDictionary: (entries: DictionaryEntry[]) => void
 
 	gpuDevice: number | null
 	setGpuDevice: ModifyState<number | null>
@@ -243,10 +239,9 @@ export function PreferenceProvider({ children }: { children: ReactNode }) {
 	const [shouldCheckYtDlpVersion, setShouldCheckYtDlpVersion] = usePersisted<boolean>(CONFIG_KEYS.shouldCheckYtDlpVersion, true)
 	const [ytDlpLastUpdateCheck, setYtDlpLastUpdateCheck] = usePersisted<number>(CONFIG_KEYS.ytDlpLastUpdateCheck, 0)
 	const [ytDlpDeclinedVersion, setYtDlpDeclinedVersion] = usePersisted<string | null>(CONFIG_KEYS.ytDlpDeclinedVersion, null)
-	const [advancedTranscribeOptions, setAdvancedTranscribeOptions] = usePersisted<AdvancedTranscribeOptions>(CONFIG_KEYS.advancedOptions, {
-		includeSubFolders: false,
-	})
 
+	const [storedDictionary, setDictionary] = usePersisted<DictionaryEntry[]>(CONFIG_KEYS.dictionary, [])
+	const dictionary = useMemo(() => validEntries(storedDictionary), [storedDictionary])
 	const [recentLanguages, setRecentLanguages] = usePersisted<{ code: string; ts: number }[]>(CONFIG_KEYS.recentLanguages, [])
 	const [diarizeEnabled, setDiarizeEnabled] = usePersisted<boolean>(CONFIG_KEYS.diarizeEnabled, false)
 	const [stableTimestampsEnabled, setStableTimestampsEnabled] = usePersisted<boolean>(CONFIG_KEYS.stableTimestampsEnabled, false)
@@ -267,7 +262,15 @@ export function PreferenceProvider({ children }: { children: ReactNode }) {
 	const [gpuDevice, setGpuDevice] = usePersisted<number | null>(CONFIG_KEYS.gpuDevice, null)
 	const [noGpu, setNoGpu] = usePersisted<boolean>(CONFIG_KEYS.noGpu, false)
 	const [unloadTimeoutMinutes, setUnloadTimeoutMinutes] = usePersisted<number>(CONFIG_KEYS.unloadTimeoutMinutes, 5)
-	const [cpuVariant, setCpuVariant] = usePersisted<CpuVariant>(CONFIG_KEYS.cpuVariant, 'auto')
+	const [cpuVariant, setStoredCpuVariant] = usePersisted<CpuVariant>(CONFIG_KEYS.cpuVariant, 'auto')
+	const setCpuVariant: ModifyState<CpuVariant> = useCallback(
+		(value) => {
+			// The user's own choice outlives an update; only the app's fallback is undone by one.
+			deleteConfig(CONFIG_KEYS.cpuVariantFallback)
+			setStoredCpuVariant(value)
+		},
+		[setStoredCpuVariant],
+	)
 	const [saveTranscripts, setSaveTranscripts] = usePersisted<boolean>(CONFIG_KEYS.saveTranscripts, true)
 	const [meetingDetectionEnabled, setMeetingDetectionEnabled] = usePersisted<boolean>(CONFIG_KEYS.meetingDetectionEnabled, false)
 	const [autoTranscribeAfterRecording, setAutoTranscribeAfterRecording] = usePersisted<boolean>(CONFIG_KEYS.autoTranscribeAfterRecording, false)
@@ -305,7 +308,7 @@ export function PreferenceProvider({ children }: { children: ReactNode }) {
 	}, [modelPath])
 
 	useEffect(() => {
-		load(config.storeFilename).then((store) => {
+		openConfigStore().then((store) => {
 			store.get<boolean>('analytics_enabled').then((val) => {
 				if (val !== null && val !== undefined) {
 					setAnalyticsEnabledLocal(val)
@@ -435,8 +438,8 @@ export function PreferenceProvider({ children }: { children: ReactNode }) {
 		setYtDlpDeclinedVersion,
 		autoExport,
 		setAutoExport,
-		advancedTranscribeOptions,
-		setAdvancedTranscribeOptions,
+		dictionary,
+		setDictionary,
 		recentLanguages,
 		setRecentLanguages,
 		diarizeEnabled,

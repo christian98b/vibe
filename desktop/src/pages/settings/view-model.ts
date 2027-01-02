@@ -10,7 +10,7 @@ import { join } from '@tauri-apps/api/path'
 import * as config from '~/lib/config'
 import { bundledHelperModel } from '~/lib/model-catalog-source'
 import { NamedPath } from '~/lib/types'
-import { getIssueUrl, resetApp } from '~/lib/app'
+import { askAndResetApp, getIssueUrl } from '~/lib/app'
 import { usePreferenceProvider } from '~/providers/preference'
 import { useModelGates } from '~/providers/model-gates'
 import { useToastProvider } from '~/providers/toast'
@@ -20,7 +20,7 @@ import { useNavigate } from 'react-router-dom'
 import { writeConfigNow } from '~/lib/config-store'
 import { useStoreValue } from '~/lib/use-store-value'
 import { collectLogs, getPrettyVersion, getVersionNumber } from '~/lib/logs'
-import { isModelFileUsable, listInstalledModels, type InstalledModel, type ModelMetadata } from '~/lib/model'
+import { isModelFileUsable, languageAfterSelecting, listInstalledModels, type InstalledModel, type ModelMetadata } from '~/lib/model'
 import { buildSkill, installSkill, type SkillTarget } from '~/lib/skill'
 
 export interface GpuDevice {
@@ -152,13 +152,6 @@ export function viewModel() {
 		}, 2000)
 	}
 
-	async function askAndReset() {
-		const yes = await ask(m.resetAskDialog(), { kind: 'info' })
-		if (yes) {
-			resetApp()
-		}
-	}
-
 	async function downloadModel() {
 		if (!downloadURL) {
 			return
@@ -239,23 +232,18 @@ export function viewModel() {
 		}
 	}
 
-	function applyModelLanguage(metadata: ModelMetadata | null) {
+	function applyModelLanguage(metadata: ModelMetadata | null, chosen?: string) {
 		if (!metadata) return
-		const capabilities = metadata.capabilities
-		const currentLanguage = preference.modelOptions.lang
-		const isSupported = currentLanguage === 'auto' ? capabilities.language_detection : capabilities.languages.includes(currentLanguage)
-		if (isSupported) return
-		preference.setModelOptions({
-			...preference.modelOptions,
-			lang: capabilities.language_detection ? 'auto' : (capabilities.languages[0] ?? 'en'),
-		})
+		const lang = languageAfterSelecting(preference.modelOptions.lang, metadata.capabilities, preference.displayLanguage, chosen)
+		if (lang !== preference.modelOptions.lang) preference.setModelOptions({ ...preference.modelOptions, lang })
 	}
 
-	async function selectModel(modelPath: string) {
+	/** `chosen` is the language the model was looked for in, if any. */
+	async function selectModel(modelPath: string, chosen?: string) {
 		const metadata = await readModelMetadata(modelPath)
 		if (!(await ensureRequiredVad(metadata))) return
 		preference.setModelMetadata(metadata)
-		applyModelLanguage(metadata)
+		applyModelLanguage(metadata, chosen)
 		preference.setModelPath(modelPath)
 		await loadGpuDevices()
 	}
@@ -415,7 +403,7 @@ export function viewModel() {
 		installAgentSkill,
 		revealConfigFile,
 		preference: preference,
-		askAndReset,
+		askAndReset: askAndResetApp,
 		openModelPath,
 		openSelectedModel,
 		openModelsUrl,

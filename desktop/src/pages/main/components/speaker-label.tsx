@@ -1,9 +1,9 @@
-import { Plus } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ChevronRight, Plus } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { m } from '~/paraglide/messages.js'
 import { Input } from '~/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover'
-import { speakerName, type SpeakerNames } from '~/lib/transcript'
+import { speakerName, unknownSpeaker, type SpeakerNames } from '~/lib/transcript'
 import { cn } from '~/lib/style'
 
 interface SpeakerLabelProps {
@@ -14,7 +14,14 @@ interface SpeakerLabelProps {
 	speakerNames?: SpeakerNames
 	/** A finished transcript can be edited; a running one only shows the label. */
 	editable: boolean
+	/**
+	 * The speaker of the line above. The same one again shows its tag only on hover or focus, out of
+	 * the text's way; a line without a speaker under a named one is marked, or it would seem to be theirs.
+	 */
+	speakerAbove?: number
 	onRename: (speaker: number, name: string) => void
+	/** Give every line of this speaker to another. `name` is what the editor calls this one, saved or not. */
+	onMerge: (into: number, name: string) => void
 	/** Move this line to another speaker, or to a brand-new one past the last index. */
 	onAssign: (speaker: number) => void
 }
@@ -22,18 +29,25 @@ interface SpeakerLabelProps {
 const chipClass = 'me-2 align-baseline font-mono text-[10px] font-medium tracking-[0.08em] text-muted-ink uppercase'
 const interactiveChipClass =
 	'-mx-1 cursor-pointer rounded-none border border-line bg-paper px-1 text-ink transition-colors duration-150 hover:bg-metal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal'
+const choiceClass = 'max-w-full cursor-pointer truncate rounded-none border px-2.5 py-1 font-mono text-[10px] font-medium tracking-[0.08em] uppercase transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal'
+const otherChoiceClass = 'border-line bg-paper text-muted-ink hover:bg-metal hover:text-ink'
 
 /**
  * The "Speaker N" tag in front of a line. Clicking it opens a small editor: the name typed there
  * replaces the tag on every line of that speaker, and clearing it brings the default back. The
- * same popover moves just this line to another speaker. A line diarization missed gets a dashed
- * placeholder instead, so it can be given a speaker too.
+ * same popover merges the whole speaker into another one, or moves just this line. Typing a name
+ * another speaker has never merges them, as two people can share one. A line diarization missed gets
+ * a dashed placeholder instead, so it can be given a speaker too.
  */
-export function SpeakerLabel({ speaker, speakers, speakerNames, editable, onRename, onAssign }: SpeakerLabelProps) {
+export function SpeakerLabel({ speaker, speakers, speakerNames, editable, speakerAbove, onRename, onMerge, onAssign }: SpeakerLabelProps) {
 	const label = m.speakerPrefix()
+	const repeated = speaker != null && speaker === speakerAbove
+	const unknown = speaker == null && speakerAbove != null
 	const current = speaker != null ? speakerNames?.[speaker] : undefined
 	const [open, setOpen] = useState(false)
 	const [draft, setDraft] = useState(current ?? '')
+	const [merging, setMerging] = useState(false)
+	const mergeId = useId()
 	// Escape throws the draft away; every other way of closing (Enter, clicking elsewhere) keeps it.
 	const cancelledRef = useRef(false)
 
@@ -41,7 +55,9 @@ export function SpeakerLabel({ speaker, speakers, speakerNames, editable, onRena
 		if (open) setDraft(current ?? '')
 	}, [current, open])
 
+	if (unknown && !editable) return <span className={chipClass}>{unknownSpeaker(label)}</span>
 	if (speaker == null && (!editable || speakers.length === 0)) return null
+	if (repeated && !editable) return null
 	if (speaker != null && !editable) return <span className={chipClass}>{speakerName(speaker, label, speakerNames)}</span>
 
 	function saveName() {
@@ -49,7 +65,8 @@ export function SpeakerLabel({ speaker, speakers, speakerNames, editable, onRena
 	}
 
 	function handleOpenChange(next: boolean) {
-		if (!next && !cancelledRef.current) saveName()
+		if (next) setMerging(false)
+		else if (!cancelledRef.current) saveName()
 		cancelledRef.current = false
 		setOpen(next)
 	}
@@ -62,13 +79,29 @@ export function SpeakerLabel({ speaker, speakers, speakerNames, editable, onRena
 		if (target !== speaker) onAssign(target)
 	}
 
+	function merge(into: number) {
+		// One change, name and lines together, so one undo takes it back.
+		cancelledRef.current = true
+		setOpen(false)
+		onMerge(into, draft)
+	}
+
+	const others = speakers.filter((candidate) => candidate !== speaker)
 	const nextSpeaker = speakers.length ? Math.max(...speakers) + 1 : 0
 
 	return (
 		<Popover open={open} onOpenChange={handleOpenChange}>
 			<PopoverTrigger asChild>
 				{speaker != null ? (
-					<button type="button" title={m.renameSpeaker()} className={cn(chipClass, interactiveChipClass)}>
+					<button
+						type="button"
+						title={m.renameSpeaker()}
+						className={cn(
+							chipClass,
+							interactiveChipClass,
+							repeated &&
+								'absolute end-0 -top-3 z-10 me-0 border border-border bg-background opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100',
+						)}>
 						{speakerName(speaker, label, speakerNames)}
 					</button>
 				) : (
@@ -78,14 +111,28 @@ export function SpeakerLabel({ speaker, speakers, speakerNames, editable, onRena
 						className={cn(
 							chipClass,
 							interactiveChipClass,
-							'inline-flex items-center gap-0.5 border border-dashed border-line bg-paper text-muted-ink opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100',
+							!unknown &&
+								'inline-flex items-center gap-0.5 border border-dashed border-line bg-paper text-muted-ink opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100',
 						)}>
-						<Plus className="h-3 w-3" />
-						{label}
+						{unknown ? (
+							unknownSpeaker(label)
+						) : (
+							<>
+								<Plus className="h-3 w-3" />
+								{label}
+							</>
+						)}
 					</button>
 				)}
 			</PopoverTrigger>
-			<PopoverContent align="start" className="w-64 rounded-none border-line bg-paper p-3 text-ink shadow-hard">
+			<PopoverContent
+				align="start"
+				collisionPadding={8}
+				className="max-h-(--radix-popover-content-available-height) w-64 overflow-y-auto overscroll-contain rounded-none border-line bg-paper p-3 text-ink shadow-hard"
+				onEscapeKeyDown={() => {
+					// Radix closes the popover on Escape; mark it so the close does not save the draft.
+					cancelledRef.current = true
+				}}>
 				{speaker != null && (
 					<form
 						className="mb-3"
@@ -99,39 +146,72 @@ export function SpeakerLabel({ speaker, speakers, speakerNames, editable, onRena
 							autoFocus
 							value={draft}
 							onChange={(event) => setDraft(event.target.value.slice(0, 64))}
-							onKeyDown={(event) => {
-								// Radix closes the popover on Escape; mark it so the close does not save the draft.
-								if (event.key === 'Escape') cancelledRef.current = true
-							}}
 							placeholder={`${label} ${speaker + 1}`}
 							className="h-9 rounded-none border-line bg-paper text-ink shadow-hard-sm"
 						/>
+						{others.length > 0 && (
+							<button
+								type="button"
+								id={`${mergeId}-label`}
+								aria-expanded={merging}
+								aria-controls={mergeId}
+								onClick={() => setMerging(!merging)}
+								className="-mx-1 mt-1.5 flex cursor-pointer items-center gap-1 rounded-md px-1 py-0.5 text-start text-[12px] text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/80">
+								{m.mergeSpeaker()}
+								<ChevronRight
+									aria-hidden
+									className={cn('h-3 w-3 shrink-0 transition-transform duration-150', merging ? 'rotate-90' : 'rtl:rotate-180')}
+								/>
+							</button>
+						)}
 					</form>
 				)}
-				<p className="mb-2 font-mono text-[10px] font-medium tracking-[0.08em] text-muted-ink uppercase">{m.speakerOfThisLine()}</p>
-				<div className="flex flex-wrap gap-1.5">
-					{speakers.map((candidate) => (
-						<button
-							key={candidate}
-							type="button"
-							aria-pressed={candidate === speaker}
-							onClick={() => assign(candidate)}
-							className={cn(
-								'cursor-pointer rounded-none border px-2.5 py-1 font-mono text-[10px] font-medium tracking-[0.08em] uppercase transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal',
-								candidate === speaker
-									? 'border-signal bg-signal text-on-signal shadow-hard-sm'
-									: 'border-line bg-paper text-muted-ink hover:bg-metal hover:text-ink',
-							)}>
-							{speakerName(candidate, label, speakerNames)}
-						</button>
-					))}
-					<button
-						type="button"
-						onClick={() => assign(nextSpeaker)}
-						className="inline-flex cursor-pointer items-center gap-1 rounded-none border border-dashed border-line bg-paper px-2.5 py-1 font-mono text-[10px] font-medium tracking-[0.08em] text-muted-ink uppercase transition-colors duration-150 hover:bg-metal hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal">
-						<Plus className="h-3 w-3" />
-						{m.newSpeaker()}
-					</button>
+				{/* Both share one place, as tall as the taller: opening the choices moves nothing, and only one set can be clicked. */}
+				<div className="grid *:[grid-area:1/1]">
+					{speaker != null && others.length > 0 && (
+						<div
+							id={mergeId}
+							role="group"
+							aria-labelledby={`${mergeId}-label`}
+							className={cn('flex min-w-0 flex-wrap content-start gap-1.5', !merging && 'invisible')}>
+							{others.map((candidate) => (
+								<button
+									key={candidate}
+									type="button"
+									// Two people can share a name; the number tells them apart.
+									title={`${label} ${candidate + 1}`}
+									onClick={() => merge(candidate)}
+									className={cn(choiceClass, otherChoiceClass)}>
+									{speakerName(candidate, label, speakerNames)}
+								</button>
+							))}
+						</div>
+					)}
+					<div className={cn('min-w-0', merging && 'invisible')}>
+						<p className="mb-2 font-mono text-[10px] font-medium tracking-[0.08em] text-muted-ink uppercase">{m.speakerOfThisLine()}</p>
+						<div className="flex flex-wrap gap-1.5">
+							{speakers.map((candidate) => (
+								<button
+									key={candidate}
+									type="button"
+									aria-pressed={candidate === speaker}
+									onClick={() => assign(candidate)}
+									className={cn(
+										choiceClass,
+										candidate === speaker ? 'border-signal bg-signal text-on-signal shadow-hard-sm' : otherChoiceClass,
+									)}>
+									{speakerName(candidate, label, speakerNames)}
+								</button>
+							))}
+							<button
+								type="button"
+								onClick={() => assign(nextSpeaker)}
+								className="inline-flex cursor-pointer items-center gap-1 rounded-none border border-dashed border-line bg-paper px-2.5 py-1 font-mono text-[10px] font-medium tracking-[0.08em] text-muted-ink uppercase transition-colors duration-150 hover:bg-metal hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal">
+								<Plus className="h-3 w-3" />
+								{m.newSpeaker()}
+							</button>
+						</div>
+					</div>
 				</div>
 			</PopoverContent>
 		</Popover>

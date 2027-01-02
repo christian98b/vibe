@@ -1,6 +1,6 @@
 // Shared by the recording controller's test files: a controller wired to fakes.
 import { vi } from 'vitest'
-import { resolveRecordingSources, type AudioDevice, type RecordingSourceChoice } from './audio'
+import { resolveRecordingSources, type AudioDevice, type RecordingSourceChoice, type StartRecordOutcome } from './audio'
 import { createRecordingController, type RecordingDeps } from './recording-controller'
 import type { RecorderListeners, RecorderState, RecordFinishEvent, SourceStatus } from './recorder'
 
@@ -25,12 +25,17 @@ export function finishEvent(overrides: Partial<RecordFinishEvent> = {}): RecordF
 	}
 }
 
-export function harness(options: { saved?: { inputId: string | null; outputId: string | null }; devices?: AudioDevice[]; kept?: string[]
+export function harness(
+	options: {
+		saved?: { inputId: string | null; outputId: string | null }
+		devices?: AudioDevice[]
+		kept?: string[]
 		state?: RecorderState
 		/** Resolves when the recorder's listeners are registered; immediately when left out. */
 		listen?: () => Promise<void>
 		onStateRead?: () => void
-	} = {}) {
+	} = {},
+) {
 	const calls: string[] = []
 	let recorderListeners: RecorderListeners = {}
 	/** `active` with no `sessionId` is a dictation that does not know its session yet. */
@@ -42,8 +47,11 @@ export function harness(options: { saved?: { inputId: string | null; outputId: s
 	const notify = vi.fn()
 	const reportError = vi.fn()
 	const deviceFallback = vi.fn()
-	const startImpl = vi.fn(async (_devices: AudioDevice[], _name: string | null) => ({ deviceFallbacks: [] }))
+	const startFallbacks = vi.fn()
+	const startImpl = vi.fn(async (_devices: AudioDevice[], _name: string | null): Promise<StartRecordOutcome> => ({ deviceFallbacks: [] }))
 	const stopImpl = vi.fn(async () => undefined)
+	const pauseImpl = vi.fn(async (): Promise<RecorderState> => ({ ...recorderState, paused: true }))
+	const resumeImpl = vi.fn(async (): Promise<RecorderState> => ({ ...recorderState, paused: false }))
 	const complete = vi.fn(async (_sessionId: string) => undefined)
 	const recover = vi.fn(async (_sessionId: string) => undefined)
 	const listInterrupted = vi.fn(async () => [] as Awaited<ReturnType<RecordingDeps['recorder']['listInterrupted']>>)
@@ -59,6 +67,8 @@ export function harness(options: { saved?: { inputId: string | null; outputId: s
 		recorder: {
 			start: startImpl,
 			stop: stopImpl,
+			pause: pauseImpl,
+			resume: resumeImpl,
 			state: async () => {
 				options.onStateRead?.()
 				return recorderState
@@ -88,6 +98,7 @@ export function harness(options: { saved?: { inputId: string | null; outputId: s
 		notify,
 		toast,
 		deviceFallback,
+		startFallbacks,
 		reportError,
 		saveProject,
 		sessionFolder: async (sessionId) => `/data/recordings/${sessionId}`,
@@ -103,8 +114,11 @@ export function harness(options: { saved?: { inputId: string | null; outputId: s
 		notify,
 		reportError,
 		deviceFallback,
+		startFallbacks,
 		startImpl,
 		stopImpl,
+		pauseImpl,
+		resumeImpl,
 		complete,
 		recover,
 		listInterrupted,
@@ -124,4 +138,3 @@ export function harness(options: { saved?: { inputId: string | null; outputId: s
 		holds: () => calls.filter((call) => call === 'hold').length - calls.filter((call) => call === 'release').length,
 	}
 }
-

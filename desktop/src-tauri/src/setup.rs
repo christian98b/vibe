@@ -63,10 +63,15 @@ pub fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(Mutex::new(ServerState { process: None }));
     app.manage(crate::dictation_indicator::DictationIndicatorRuntime::default());
 
+    // Linux only in effect: older releases read the settings from the data folder (#1809). Logging
+    // is not up yet: it needs the store this runs before.
+    if let Err(error) = crate::cmd::config_migration::move_config_from_data_dir(&app_config_dir, &app.path().app_data_dir()?) {
+        eprintln!("could not move the settings to {}: {error:#}", app_config_dir.display());
+    }
     // Before the store reads the file: a save cut short by a crash is put right first.
     crate::cmd::config::recover_config_file(&app_config_dir);
     // Opened here first, with the plugin's own (truncating) autosave off; every later
-    // `app.store(...)` and the webview's `load` get this instance.
+    // `config_store(...)` and the webview's `load` get this instance.
     let store = crate::cmd::config::open_store(app.handle())?;
     crate::cmd::config::start_autosave(app.handle());
 
@@ -142,6 +147,11 @@ pub fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
         // first started hidden at login.
         let after_update = crate::updater::begin(app.handle());
         let shown = after_update || !background_launch;
+        // An update restarts the app with the arguments it had; what they named was opened already.
+        if !after_update {
+            let cwd = std::env::current_dir().unwrap_or_default();
+            crate::opened::add(app.handle(), std::env::args().skip(1), &cwd);
+        }
         // Create main window
         let builder = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
             .inner_size(800.0, 700.0)
@@ -171,6 +181,18 @@ pub fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
                     use window_vibrancy::{apply_vibrancy, NSVisualEffectMaterial};
                     if let Err(error) = apply_vibrancy(&_window, NSVisualEffectMaterial::Sidebar, None, None) {
                         tracing::warn!("failed to apply vibrancy: {:?}", error);
+                    }
+                    // `transparent` above also gives the window itself a clear background. With a shadow,
+                    // that keeps WindowServer's GPU use high even when nothing moves (#1867): it has to take
+                    // the shadow's shape from the pixels. Only the webview has to be see-through, the glass
+                    // is a view inside the window, so the window can have a solid background.
+                    match _window.ns_window() {
+                        Ok(native) => {
+                            let native = unsafe { &*native.cast::<objc2_app_kit::NSWindow>() };
+                            native.setOpaque(true);
+                            native.setBackgroundColor(Some(&objc2_app_kit::NSColor::windowBackgroundColor()));
+                        }
+                        Err(error) => tracing::warn!("could not make the window opaque: {error:?}"),
                     }
                 }
             }

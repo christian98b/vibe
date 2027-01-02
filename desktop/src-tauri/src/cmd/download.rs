@@ -13,8 +13,10 @@ use std::{
 use tauri::{Emitter, Listener, Manager};
 
 use super::app::get_models_folder;
-use super::download_transfer::{discard_partial, meta_path, transfer, RetryPolicy, Transfer, TransferEnd, TransferError};
-use super::model_paths::resolve_model_destination;
+use super::download_transfer::{
+    discard_partial, meta_path, transfer, DiskFull, RetryPolicy, Transfer, TransferEnd, TransferError,
+};
+use super::model_paths::{is_model_path, resolve_model_destination};
 use super::ui::set_progress_bar;
 use super::CommandError;
 use crate::error::CommandResult;
@@ -23,6 +25,8 @@ use crate::error::CommandResult;
 /// disk read `lmgg`. GGUF weights (`.gguf`) spell their magic out.
 const GGML_MAGIC: &[u8; 4] = b"lmgg";
 const GGUF_MAGIC: &[u8; 4] = b"GGUF";
+/// TinyASR's `.tzf.gz`: gzip, compressed with deflate. The fourth byte holds flags.
+const GZIP_MAGIC: &[u8; 3] = &[0x1f, 0x8b, 0x08];
 
 /// The smallest model Vibe downloads is the Silero VAD at ~865 KiB. Anything below this is a
 /// truncated stream or an HTML error page saved under a model name, never a model.
@@ -40,11 +44,17 @@ const PARTIAL_MAX_AGE: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 /// out. The `.part` is kept, so asking again continues where this stopped.
 pub const DOWNLOAD_INTERRUPTED: &str = "download_interrupted";
 
+/// The code `download_model` fails with when the drive has no room for the rest of the file. The
+/// `.part` is kept as well.
+pub const DISK_FULL: &str = "disk_full";
+
 /// Why a download did not finish.
 #[derive(Debug)]
 pub(super) enum DownloadFailure {
     /// The network gave out; trying again later continues the same file.
     Interrupted(String),
+    /// No room on the drive holding this folder.
+    DiskFull(DiskFull, PathBuf),
     Other(eyre::Report),
 }
 
@@ -52,6 +62,13 @@ impl std::fmt::Display for DownloadFailure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Interrupted(reason) => write!(f, "The connection was lost while downloading: {reason}"),
+            Self::DiskFull(full, folder) => {
+                write!(f, "Not enough disk space in {}: ", folder.display())?;
+                if let Some(needed) = full.needed {
+                    write!(f, "the download still needs {needed} bytes, ")?;
+                }
+                write!(f, "{} bytes are free", full.available)
+            }
             Self::Other(report) => write!(f, "{report:#}"),
         }
     }
@@ -66,11 +83,20 @@ impl From<eyre::Report> for DownloadFailure {
 }
 
 /// What `download_model` hands the webview on failure. An interrupted download is
-/// `{ code: "download_interrupted", message }`, for the inline "Connection lost — Retry"; every
-/// other failure is the plain text it has always been, which the existing handling reads.
-#[derive(Debug)]
+/// `{ code: "download_interrupted", message }`, for the inline "Connection lost — Retry"; a full
+/// disk is `{ code: "disk_full", message, needed, available, folder }`, sizes in bytes; every other
+/// failure is the plain text it has always been, which the existing handling reads.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
 pub enum DownloadError {
     Interrupted(CommandError),
+    DiskFull {
+        code: &'static str,
+        message: String,
+        needed: Option<u64>,
+        available: u64,
+        folder: PathBuf,
+    },
     Other(crate::error::Error),
 }
 
@@ -81,23 +107,35 @@ impl DownloadError {
                 code: DOWNLOAD_INTERRUPTED.to_string(),
                 message: failure.to_string(),
             }),
+            DownloadFailure::DiskFull(full, ref folder) => Self::DiskFull {
+                code: DISK_FULL,
+                message: failure.to_string(),
+                needed: full.needed,
+                available: full.available,
+                folder: folder.clone(),
+            },
             DownloadFailure::Other(report) => Self::Other(report.into()),
         }
+    }
+}
+
+/// What a failed download is called in analytics. The webview gets a code only for an interruption.
+fn failure_code(failure: &DownloadFailure) -> &'static str {
+    let out_of_space = |report: &eyre::Report| {
+        let mut causes = report.chain().filter_map(|cause| cause.downcast_ref::<std::io::Error>());
+        causes.any(crate::recorder::io::is_disk_full)
+    };
+    match failure {
+        DownloadFailure::Interrupted(_) => DOWNLOAD_INTERRUPTED,
+        DownloadFailure::Other(report) if !out_of_space(report) => "internal_error",
+        // A full disk, however it is reported.
+        _ => "disk_full",
     }
 }
 
 impl<E: Into<eyre::Report>> From<E> for DownloadError {
     fn from(error: E) -> Self {
         Self::Other(crate::error::Error::from(error.into()))
-    }
-}
-
-impl Serialize for DownloadError {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
-        match self {
-            Self::Interrupted(error) => error.serialize(serializer),
-            Self::Other(error) => error.serialize(serializer),
-        }
     }
 }
 
@@ -110,7 +148,7 @@ static ACTIVE_PARTS: Mutex<Option<HashSet<PathBuf>>> = Mutex::new(None);
 pub(super) struct ActivePart(PathBuf);
 
 impl ActivePart {
-    fn claim(partial: &Path) -> Result<Self> {
+    pub(super) fn claim(partial: &Path) -> Result<Self> {
         let mut active = ACTIVE_PARTS.lock().map_err(|_| eyre!("download registry poisoned"))?;
         if !active.get_or_insert_with(HashSet::new).insert(partial.to_path_buf()) {
             bail!("This file is already being downloaded");
@@ -174,24 +212,12 @@ fn partial_path(path: &Path) -> PathBuf {
     PathBuf::from(partial)
 }
 
-fn remove_if_exists(path: &Path) -> Result<()> {
+pub(super) fn remove_if_exists(path: &Path) -> Result<()> {
     match std::fs::remove_file(path) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(error).context(format!("Failed to remove file {}", path.display())),
     }
-}
-
-/// Only `.bin` and `.gguf` downloads are model weights. Everything else that goes through this
-/// module (yt-dlp, the legacy ONNX embedding/segmentation models) has no magic we can rely on.
-fn is_model_path(path: &Path) -> bool {
-    matches!(
-        path.extension()
-            .and_then(|extension| extension.to_str())
-            .map(str::to_ascii_lowercase)
-            .as_deref(),
-        Some("bin") | Some("gguf")
-    )
 }
 
 fn read_magic(path: &Path) -> Result<[u8; 4]> {
@@ -202,7 +228,7 @@ fn read_magic(path: &Path) -> Result<[u8; 4]> {
     Ok(magic)
 }
 
-fn sha256_file(path: &Path) -> Result<String> {
+pub(super) fn sha256_file(path: &Path) -> Result<String> {
     let mut file = std::fs::File::open(path).context(format!("Failed to open {}", path.display()))?;
     let mut hasher = Sha256::new();
     let mut buffer = vec![0u8; 1024 * 1024];
@@ -222,7 +248,7 @@ fn sha256_file(path: &Path) -> Result<String> {
     }))
 }
 
-/// Minimum size plus GGML/GGUF magic. This is what stands between a truncated download (or an HTML
+/// Minimum size plus GGML/GGUF/gzip magic. This is what stands between a truncated download (or an HTML
 /// error page) and a file the app hands to server as if it were a model.
 pub fn validate_model_file(path: &Path) -> Result<()> {
     let size = std::fs::metadata(path)
@@ -236,9 +262,9 @@ pub fn validate_model_file(path: &Path) -> Result<()> {
         );
     }
     let magic = read_magic(path)?;
-    if &magic != GGML_MAGIC && &magic != GGUF_MAGIC {
+    if &magic != GGML_MAGIC && &magic != GGUF_MAGIC && !magic.starts_with(GZIP_MAGIC) {
         bail!(
-            "The model file {} does not start with the GGML or GGUF magic ({:02x?}), so it is corrupt or not a model",
+            "The model file {} does not start with the GGML, GGUF or gzip magic ({:02x?}), so it is corrupt or not a model",
             path.display(),
             magic
         );
@@ -261,6 +287,8 @@ fn verify_finished_download(partial: &Path, destination: &Path, integrity: &Down
             bail!("Incomplete download: expected {} bytes, the file holds {}", expected, size);
         }
     }
+    // Everything else that goes through this module (yt-dlp, the legacy ONNX models) has no magic
+    // we can rely on.
     if is_model_path(destination) {
         validate_model_file(partial)?;
     }
@@ -308,7 +336,7 @@ fn try_publish(partial: &Path, destination: &Path) -> Result<()> {
 /// Swap the finished `.part` in, retrying while the destination is locked. On Windows antivirus or
 /// a running server can hold the old model open for a moment; the caller keeps the `.part` when this
 /// still fails, so the next attempt publishes it instead of downloading the file again.
-fn publish_download(partial: &Path, destination: &Path) -> Result<()> {
+pub(super) fn publish_download(partial: &Path, destination: &Path) -> Result<()> {
     let mut attempt = 1;
     loop {
         match try_publish(partial, destination) {
@@ -349,6 +377,15 @@ fn leftover_may_be_complete(len: u64, integrity: &DownloadIntegrity) -> bool {
     }
 }
 
+/// Whether an `abort_download` event stops the download to `destination`. Its payload may name one
+/// file, for a cancel that must leave other downloads alone; without a name it stops every download.
+fn abort_is_for(payload: &str, destination: &Path) -> bool {
+    match serde_json::from_str::<Option<String>>(payload) {
+        Ok(Some(filename)) => destination.file_name().is_some_and(|name| name == filename.as_str()),
+        _ => true,
+    }
+}
+
 /// Download `urls[0]` (or, when it fails, the mirrors after it) to `destination`, through a
 /// `.part` next to it that survives a dropped connection and a restart of the app.
 pub(super) async fn download_to_partial(
@@ -384,7 +421,11 @@ pub(super) async fn download_to_partial(
     let abort = Arc::new(AtomicBool::new(false));
     let abort_listener = abort.clone();
     let app_handle_listener = app_handle.clone();
-    let listener_id = app_handle.listen("abort_download", move |_| {
+    let listener_destination = destination.to_path_buf();
+    let listener_id = app_handle.listen("abort_download", move |event| {
+        if !abort_is_for(event.payload(), &listener_destination) {
+            return;
+        }
         if show_system_progress {
             set_progress_bar(&app_handle_listener, None, None).log_error();
         }
@@ -431,7 +472,7 @@ pub(super) async fn download_to_partial(
 }
 
 /// Transfer, then verify. What happens to the `.part` is decided here: kept when the network
-/// gave out (the next try continues it), removed on cancel and when the content is wrong.
+/// gave out or the disk is full (the next try continues it), removed on cancel and when the content is wrong.
 pub(super) async fn fill_and_verify(
     client: &reqwest::Client,
     urls: &[String],
@@ -450,6 +491,7 @@ pub(super) async fn fill_and_verify(
             expected_size: integrity.size,
             hash_checked: integrity.sha256.is_some(),
             from_zero,
+            free_space: crate::disk_space::free_space,
         };
         match transfer(client, &job, &policy, abort, &mut *progress).await {
             Ok(TransferEnd::Cancelled) => {
@@ -457,6 +499,10 @@ pub(super) async fn fill_and_verify(
                 return Ok(DownloadOutcome::Cancelled);
             }
             Err(TransferError::Interrupted(reason)) => return Err(DownloadFailure::Interrupted(reason)),
+            Err(TransferError::DiskFull(full)) => {
+                let folder = partial.parent().unwrap_or(partial).to_path_buf();
+                return Err(DownloadFailure::DiskFull(full, folder));
+            }
             Err(TransferError::Failed(report)) => return Err(DownloadFailure::Other(report)),
             Ok(TransferEnd::Completed { resumed }) => match verify_finished_download(partial, destination, integrity) {
                 Ok(()) => return Ok(DownloadOutcome::Completed),
@@ -506,6 +552,17 @@ pub async fn download_model(
     }
     let outcome = download_to_partial(&app_handle, &urls, &destination, &integrity, true)
         .await
+        .inspect_err(|failure| {
+            crate::analytics::track_event_handle_with_props(
+                &app_handle,
+                crate::analytics::events::MODEL_DOWNLOAD_FAILED,
+                Some(serde_json::json!({
+                    "error_code": failure_code(failure),
+                    "error_message": failure.to_string(),
+                    "model_name": crate::analytics::run::model_name(&path),
+                })),
+            );
+        })
         .map_err(DownloadError::from_failure)?;
     match outcome {
         DownloadOutcome::Completed => Ok(DownloadModelResult::Completed { path }),

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { m } from '~/paraglide/messages.js'
 import { Button } from '~/components/ui/button'
 import { openPath } from '~/lib/app'
+import { timeLeftLabel } from '../hooks/use-time-left'
 import { useSession } from '../session'
 
 /**
@@ -12,13 +13,11 @@ import { useSession } from '../session'
  * there.
  */
 export default function BatchBanner() {
-	const { queue } = useSession()
+	const { queue, batchTimeLeft } = useSession()
 	const [details, setDetails] = useState(false)
 	const { batch, batchSummary } = queue
 
 	if (batch) {
-		const remaining = batch.total - batch.done
-		const minutes = batch.secondsPerFile != null ? Math.max(1, Math.round((remaining * batch.secondsPerFile) / 60)) : null
 		return (
 			<div className="mx-4 mt-3 flex items-center gap-3 border border-line bg-metal/50 px-3 py-2 text-[12px]">
 				<span className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink">{m.batchLabel()}</span>
@@ -27,7 +26,7 @@ export default function BatchBanner() {
 				</div>
 				<span className="font-mono text-[11px] text-muted-ink tabular-nums">
 					{m.batchProgress({ done: String(batch.done), total: String(batch.total) })}
-					{minutes != null && ` · ${m.batchTimeLeft({ minutes: String(minutes) })}`}
+					{batchTimeLeft !== null && ` · ${timeLeftLabel(batchTimeLeft)}`}
 				</span>
 			</div>
 		)

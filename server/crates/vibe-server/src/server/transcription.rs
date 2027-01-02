@@ -65,6 +65,15 @@ pub(super) async fn transcribe(
         ));
     }
 
+    let values = FormValues::new(&form);
+    if !stream && (values.bool("checkpoints") || values.string("resume_from").is_some()) {
+        return Err(error(
+            StatusCode::BAD_REQUEST,
+            "invalid_request",
+            "'checkpoints' and 'resume_from' need 'stream' to be true",
+        ));
+    }
+
     // A streamed request answers at once and reports the slow steps before the
     // first word (decoding the audio, diarization) as stage events, so the
     // caller is not left looking at nothing for minutes on a long file.
@@ -100,7 +109,14 @@ pub(super) async fn transcribe(
         let no_gpu = model.no_gpu;
         let diar_segments = diarize_model
             .as_deref()
-            .map_or_else(Vec::new, |model_path| diarization::diarize(model_path, &samples, no_gpu));
+            .map_or_else(
+                || Ok(Vec::new()),
+                |model_path| diarization::diarize(model_path, &samples, no_gpu, &|| false),
+            )
+            .map_err(|err| {
+                let (status, code, message) = audio_error(&err.into());
+                error(status, code, &message)
+            })?;
 
         let ctx = model
             .ctx
@@ -139,12 +155,12 @@ pub(super) async fn transcribe(
 }
 
 /// How a failed decode is reported. ffmpeg that is missing or cannot be started is the
-/// server's problem, not the file's, so it is not called "invalid audio"; neither is a
-/// temp folder with no room left, which the user can fix and the next file would hit too.
+/// server's problem, not the file's, so it is not called "invalid audio"; neither is
+/// audio that does not fit in memory.
 pub(super) fn audio_error(err: &anyhow::Error) -> (StatusCode, &'static str, String) {
-    if err.downcast_ref::<audio::DiskFull>().is_some() {
+    if err.downcast_ref::<audio::OutOfMemory>().is_some() {
         tracing::error!("{err}");
-        (StatusCode::INSUFFICIENT_STORAGE, "disk_full", err.to_string())
+        (StatusCode::INTERNAL_SERVER_ERROR, "out_of_memory", err.to_string())
     } else if err.downcast_ref::<audio::FfmpegError>().is_some() {
         // The error already names its io cause; `{err:#}` would print it twice.
         tracing::error!("{err}");
@@ -185,6 +201,7 @@ pub(super) fn build_options(
         beam_size: values.i32("beam_size"),
         stable_timestamps,
         vad_model_path,
+        resume: None,
     }
 }
 
@@ -216,10 +233,10 @@ mod tests {
 
     #[test]
     fn a_failed_decode_is_reported_by_whose_problem_it_is() {
-        let full: anyhow::Error = audio::DiskFull { dir: "/tmp".into() }.into();
-        let (status, code, message) = audio_error(&full);
-        assert_eq!((status, code), (StatusCode::INSUFFICIENT_STORAGE, "disk_full"));
-        assert!(message.contains("temporary folder /tmp"), "{message}");
+        // An hour and a half: what was asked for is in the message.
+        let (status, code, message) = audio_error(&audio::OutOfMemory { samples: 86_400_000 }.into());
+        assert_eq!((status, code), (StatusCode::INTERNAL_SERVER_ERROR, "out_of_memory"));
+        assert!(message.contains("90 minutes of audio (345 MB)"), "{message}");
 
         let (status, code, _) = audio_error(&audio::FfmpegError::NotFound.into());
         assert_eq!((status, code), (StatusCode::INTERNAL_SERVER_ERROR, "internal_error"));

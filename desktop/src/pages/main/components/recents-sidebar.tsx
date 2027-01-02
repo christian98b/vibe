@@ -8,12 +8,13 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'r
 import { m } from '~/paraglide/messages.js'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip'
+import { ShortcutHint } from '~/components/shortcut-hint'
+import { ariaShortcut } from '~/lib/app-shortcut'
 import { cn } from '~/lib/style'
 import {
 	deleteTranscript,
 	listTranscripts,
 	readTranscript,
-	renameTranscript,
 	resolveProjectAudio,
 	TRANSCRIPTS_CHANGED_EVENT,
 	type TranscriptEntry,
@@ -21,12 +22,13 @@ import {
 
 import { openSettingsSection } from '~/lib/app'
 import { TOGGLE_SIDEBAR_EVENT } from '~/components/layout'
-import { getTextDirection } from '~/paraglide/runtime.js'
+import { getLocale, getTextDirection } from '~/paraglide/runtime.js'
 import { UpdaterContext } from '~/providers/updater'
 import { Spinner } from '~/components/ui/spinner'
 import { useSession } from '../session'
 import { isPreparing, stageLabel } from './preparing-state'
 import RetranscribeDialog from './retranscribe-dialog'
+import { timeLeftLabel } from '../hooks/use-time-left'
 import type { Job } from '../hooks/use-transcribe-queue'
 
 /** Resize bounds: never narrower than the rows need, never much wider than the default. */
@@ -139,7 +141,7 @@ function relativeDate(date: Date) {
 	const days = Math.floor(hours / 24)
 	if (days < 7) return m.daysAgo({ days: String(days) })
 	const sameYear = date.getFullYear() === new Date().getFullYear()
-	return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) })
+	return date.toLocaleDateString(getLocale(), { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) })
 }
 
 interface RowMenuState {
@@ -151,14 +153,12 @@ interface RowMenuState {
 function RecentRow({
 	entry,
 	active,
-	disabled,
 	onOpen,
 	onDeleted,
 	onRenamed,
 }: {
 	entry: TranscriptEntry
 	active: boolean
-	disabled: boolean
 	onOpen: () => void
 	onDeleted: () => void
 	onRenamed: () => void
@@ -219,7 +219,8 @@ function RecentRow({
 		const next = draftName.trim()
 		setRenaming(false)
 		if (!next || next === entry.name) return
-		if (await renameTranscript(entry.path, next)) onRenamed()
+		// Through the queue: a project that is open or waiting there then follows the moved files.
+		if (await queue.renameProject(entry.path, next)) onRenamed()
 	}
 
 	if (renaming) {
@@ -248,12 +249,7 @@ function RecentRow({
 				active ? 'border-signal bg-metal' : 'border-transparent hover:bg-metal/60',
 			)}>
 			<RetranscribeDialog open={retranscribing} onOpenChange={setRetranscribing} name={entry.name} onConfirm={retranscribe} />
-			<button
-				type="button"
-				onClick={onOpen}
-				disabled={disabled}
-				title={entry.name}
-				className="min-w-0 flex-1 cursor-pointer px-3 py-2 text-start disabled:cursor-default disabled:opacity-50">
+			<button type="button" onClick={onOpen} title={entry.name} className="min-w-0 flex-1 cursor-pointer px-3 py-2 text-start">
 				<p className="truncate text-[13px] font-medium text-ink">{entry.name}</p>
 				<p className="mt-0.5 truncate text-[11px] text-muted-ink">{relativeDate(entry.createdAt)}</p>
 			</button>
@@ -274,7 +270,7 @@ function RecentRow({
 					</button>
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="end" className="w-48">
-					<DropdownMenuItem disabled={disabled || !menu.sourceExists} onSelect={() => setRetranscribing(true)}>
+					<DropdownMenuItem disabled={!menu.sourceExists} onSelect={() => setRetranscribing(true)}>
 						{m.reTranscribe()}
 					</DropdownMenuItem>
 					<DropdownMenuItem
@@ -295,19 +291,28 @@ function RecentRow({
 	)
 }
 
+/** Whether a job has a row of its own above the recents. A saved project keeps its place among them. */
+export function hasSessionRow(job: Job) {
+	return !job.savedPath && !job.hydrated
+}
+
 /** One job from the running session — it shows up the moment it is queued, not when it is saved. */
 function SessionRow({ job, active, onOpen }: { job: Job; active: boolean; onOpen: () => void }) {
+	const { timeLeft } = useSession()
 	const status =
 		job.status === 'running'
 			? isPreparing(job)
 				? stageLabel(job)
-				: `${m.transcribing()} ${Math.round(job.progress)}%`
+				: timeLeft === null
+					? `${m.transcribing()} ${Math.round(job.progress)}%`
+					: // Both do not fit in every language, and the spinner says the first.
+						`${Math.round(job.progress)}% · ${timeLeftLabel(timeLeft)}`
 			: job.status === 'queued'
 				? m.queued()
 				: job.status === 'error'
 					? m.error()
 					: job.status === 'cancelled'
-						? m.cancel()
+						? m.cancelled()
 						: ''
 
 	return (
@@ -319,9 +324,9 @@ function SessionRow({ job, active, onOpen }: { job: Job; active: boolean; onOpen
 			<button type="button" onClick={onOpen} title={job.name} className="min-w-0 flex-1 cursor-pointer px-3 py-2 text-start">
 				<p className="truncate text-[13px] font-medium text-ink">{job.name}</p>
 				{status && (
-					<p className="mt-0.5 flex items-center gap-1.5 truncate font-mono text-[10px] uppercase tracking-[0.08em] text-muted-ink">
-						{job.status === 'running' && <Spinner className="h-3 w-3" />}
-						{status}
+					<p className="mt-0.5 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-muted-ink">
+						{job.status === 'running' && <Spinner className="h-3 w-3 shrink-0" />}
+						<span className="truncate">{status}</span>
 					</p>
 				)}
 			</button>
@@ -337,14 +342,12 @@ function RecentsList({
 	entries,
 	activePath,
 	activeName,
-	disabled,
 	onOpen,
 	onChanged,
 }: {
 	entries: TranscriptEntry[]
 	activePath: string | null
 	activeName: string | null
-	disabled: boolean
 	onOpen: (entry: TranscriptEntry) => void
 	onChanged: () => void
 }) {
@@ -376,7 +379,6 @@ function RecentsList({
 							<RecentRow
 								entry={active && activeName ? { ...entry, name: activeName } : entry}
 								active={active}
-								disabled={disabled}
 								onOpen={() => onOpen(entry)}
 								onDeleted={onChanged}
 								onRenamed={onChanged}
@@ -410,13 +412,15 @@ export default function RecentsSidebar() {
 
 	// Jobs of the open session that the store does not know about yet (still queued, running, or
 	// finished with saving switched off) — without them a new transcription looks like it went nowhere.
-	const liveJobs = useMemo(() => queue.jobs.filter((job) => !job.savedPath && !job.hydrated), [queue.jobs])
+	const liveJobs = useMemo(() => queue.jobs.filter(hasSessionRow), [queue.jobs])
+	/** What a running file is written to for now is not a second transcript. */
+	const partial = liveJobs.flatMap((job) => job.partial?.recordPath ?? []).join('\n')
 
 	const filtered = useMemo(() => {
 		const needle = query.trim().toLowerCase()
-		if (!needle) return entries
-		return entries.filter((entry) => entry.name.toLowerCase().includes(needle))
-	}, [entries, query])
+		const paths = new Set(partial.split('\n'))
+		return entries.filter((entry) => !paths.has(entry.path) && (!needle || entry.name.toLowerCase().includes(needle)))
+	}, [entries, partial, query])
 
 	const activePath = queue.selectedJob?.savedPath ?? null
 
@@ -439,13 +443,22 @@ export default function RecentsSidebar() {
 				<span className="select-none text-[17px] font-semibold tracking-[-0.03em] text-ink">{m.appTitle()}</span>
 			</div>
 			<div className="px-2">
-				<button
-					type="button"
-					onClick={startNew}
-					className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-metal/60">
-					<Plus className="h-4 w-4 text-muted-ink" strokeWidth={1.75} />
-					{m.newTranscription()}
-				</button>
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<button
+							type="button"
+							onClick={startNew}
+							aria-keyshortcuts={ariaShortcut('new')}
+							className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-metal/60">
+							<Plus className="h-4 w-4 text-muted-ink" strokeWidth={1.75} />
+							{m.newTranscription()}
+						</button>
+					</TooltipTrigger>
+					<TooltipContent side="bottom">
+						{m.newTranscription()}
+						<ShortcutHint name="new" />
+					</TooltipContent>
+				</Tooltip>
 			</div>
 
 			{entries.length > 8 && (
@@ -496,8 +509,6 @@ export default function RecentsSidebar() {
 					entries={filtered}
 					activePath={activePath}
 					activeName={queue.selectedJob?.name ?? null}
-					// Loading another transcript mid-run would fight the queue for the view.
-					disabled={queue.running}
 					onOpen={(entry) => void open(entry)}
 					onChanged={refresh}
 				/>
@@ -506,13 +517,22 @@ export default function RecentsSidebar() {
 			{/* Footer, ChatGPT-style: Settings row with a small update badge when one is waiting. */}
 			<div className="mt-auto border-t border-line p-2">
 				<div className="flex items-center gap-1">
-					<button
-						type="button"
-						onClick={() => openSettingsSection('')}
-						className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-metal/60">
-						<Settings className="h-4 w-4 text-muted-ink" strokeWidth={1.75} />
-						{m.settings()}
-					</button>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<button
+								type="button"
+								onClick={() => openSettingsSection('')}
+								aria-keyshortcuts={ariaShortcut('settings')}
+								className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-metal/60">
+								<Settings className="h-4 w-4 text-muted-ink" strokeWidth={1.75} />
+								{m.settings()}
+							</button>
+						</TooltipTrigger>
+						<TooltipContent side="top">
+							{m.settings()}
+							<ShortcutHint name="settings" />
+						</TooltipContent>
+					</Tooltip>
 					<Tooltip>
 						<TooltipTrigger asChild>
 							<button

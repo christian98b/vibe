@@ -96,7 +96,7 @@ function isSpace(char: string): boolean {
 }
 
 /** Character ranges of the segment's words, or null when they do not spell the segment's text. */
-function wordRanges(segment: Segment): Timed[] | null {
+export function wordRanges(segment: Segment): Timed[] | null {
 	const words = segment.words
 	if (!words?.length) return null
 	const text = segment.text
@@ -201,7 +201,18 @@ function wordStream(segments: Segment[]): Unit[] {
 				const stop = Math.max(start, Math.min(segmentStop, Math.round(ends)))
 				clock = start
 				const ideographic = wide && NO_SPACE_SCRIPT.test(text.slice(from, to))
-				units.push({ segment: index, from, to, start, stop, end: stop, speaker, spaced: piece === 0, timed: words !== null, weight: (to - from) * (ideographic ? 2 : 1) })
+				units.push({
+					segment: index,
+					from,
+					to,
+					start,
+					stop,
+					end: stop,
+					speaker,
+					spaced: piece === 0,
+					timed: words !== null,
+					weight: (to - from) * (ideographic ? 2 : 1),
+				})
 				median.add(stop - start)
 			}
 		}
@@ -383,6 +394,44 @@ export function replaceSentence(segments: Segment[], sentence: Sentence, text: s
 		if (next !== segment.text) delete changed.words
 		return [changed]
 	})
+}
+
+/**
+ * The stored segments without one sentence. A segment left empty is removed; one that only lost a
+ * part keeps the timings of the words that stay and no longer covers the time of the ones that went.
+ */
+export function deleteSentence(segments: Segment[], sentence: Sentence): Segment[] {
+	const spans = new Map(sentence.spans.map((span) => [span.segment, span]))
+	return segments.flatMap((segment, index) => {
+		const span = spans.get(index)
+		if (!span) return [segment]
+		const text = splice(segment.text, span.from, span.to, null)
+		if (!text.trim()) return []
+		const changed: Segment = { ...segment, text }
+		const inside = (time: number) => Math.min(Math.max(time, segment.start), segment.stop)
+		if (!segment.text.slice(0, span.from).trim()) changed.start = inside(sentence.stop)
+		else if (!segment.text.slice(span.to).trim()) changed.stop = inside(sentence.start)
+		const ranges = wordRanges(segment)
+		changed.words = segment.words
+			?.filter((word) => word.text.trim())
+			.filter((_, position) => ranges && (ranges[position].to <= span.from || ranges[position].from >= span.to))
+		if (!wordRanges(changed)) delete changed.words
+		return [changed]
+	})
+}
+
+/**
+ * The id a later sentence goes by once `deleted` is gone. Its neighbours can merge ("I was" / "Right." /
+ * "about to leave."), so it is found by how much text comes before it, which no layout changes.
+ */
+export function idAfterDelete(before: Sentence[], deleted: Sentence, target: Sentence, next: Segment[], mode: LinesMode): number {
+	// A stored line never merges with another, and a blank one has no text to be found by.
+	if (mode === 'original') return target.id - 1
+	const length = (sentence: Sentence) => sentence.text.replace(/\s+/g, '').length
+	let ahead = 0
+	for (const sentence of before) if (sentence.id < target.id && sentence.id !== deleted.id) ahead += length(sentence)
+	const found = toSentences(next).find((sentence) => (ahead -= length(sentence)) < 0)
+	return found?.id ?? -1
 }
 
 /** The segments a row touches (for assigning a speaker). */

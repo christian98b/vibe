@@ -11,6 +11,8 @@ use whisper_rs::StreamCallbacks;
 use crate::audio;
 use crate::cli::AppConfig;
 use crate::server::diarization;
+use crate::server::form::FormValues;
+use crate::server::resume::{Origin, Setup};
 use crate::server::transcription::{audio_error, build_options, AudioSource};
 use crate::server::unload_timeout::ModelLease;
 use crate::server::{error, format, speakers};
@@ -61,10 +63,13 @@ pub(super) fn stream_transcription(
     let abort_for_poll = Arc::clone(&aborted);
     let progress_tx = tx.clone();
     let segment_tx = tx.clone();
+    let checkpoint_tx = tx.clone();
     let final_tx = tx.clone();
 
     tokio::task::spawn_blocking(move || {
         let no_gpu = model.no_gpu;
+        let model_hash = model.model_hash;
+        let gpu_device = model.gpu_device;
         let Some(ctx) = model.ctx.as_mut() else {
             let _ = send_event(
                 &final_tx,
@@ -94,18 +99,7 @@ pub(super) fn stream_transcription(
         let samples = match audio::read_file_cancellable(file.path(), audio_options, &gone) {
             Ok(samples) => samples,
             Err(err) if err.is::<audio::Cancelled>() => return,
-            Err(err) => {
-                let (_, code, message) = audio_error(&err);
-                let _ = send_event(
-                    &final_tx,
-                    serde_json::json!({
-                        "type": "error",
-                        "code": code,
-                        "message": message,
-                    }),
-                );
-                return;
-            }
+            Err(err) => return send_audio_error(&final_tx, &err),
         };
         drop(file);
         if gone() {
@@ -114,7 +108,10 @@ pub(super) fn stream_transcription(
         let segment_diar_segments = match diarize_model.as_deref() {
             Some(model_path) => {
                 let _ = send_stage(&final_tx, "speakers");
-                diarization::diarize(model_path, &samples, no_gpu)
+                match diarization::diarize(model_path, &samples, no_gpu, &gone) {
+                    Ok(segments) => segments,
+                    Err(err) => return send_audio_error(&final_tx, &err.into()),
+                }
             }
             None => Vec::new(),
         };
@@ -122,7 +119,18 @@ pub(super) fn stream_transcription(
             return;
         }
         let _ = send_stage(&final_tx, "transcribing");
-        let opts = build_options(
+        let values = FormValues::new(&form);
+        let checkpoints = values.bool("checkpoints");
+        let resume_from = values.string("resume_from");
+        let on_gpu = ctx.on_gpu();
+        let origin = (checkpoints || resume_from.is_some()).then(|| {
+            let setup = Setup {
+                model: model_hash,
+                gpu: on_gpu.then_some(gpu_device),
+            };
+            Origin::new(&form, setup, &samples, &segment_diar_segments)
+        });
+        let mut opts = build_options(
             &form,
             verbose,
             stable_timestamps,
@@ -130,7 +138,26 @@ pub(super) fn stream_transcription(
             !segment_diar_segments.is_empty(),
         );
 
-        let on_gpu = ctx.on_gpu();
+        if let (Some(origin), Some(state)) = (&origin, resume_from) {
+            match origin.checkpoint(&state) {
+                Ok(checkpoint) => {
+                    // Says the field was understood: a server that predates it starts over in silence.
+                    let _ = send_event(
+                        &final_tx,
+                        serde_json::json!({ "type": "resumed", "time": format::cs_to_seconds(checkpoint.centiseconds()) }),
+                    );
+                    opts.resume = Some(checkpoint);
+                }
+                Err(err) => {
+                    let _ = send_event(
+                        &final_tx,
+                        serde_json::json!({ "type": "error", "code": "cannot_resume", "message": err.to_string() }),
+                    );
+                    return;
+                }
+            }
+        }
+
         let result = ctx.transcribe_stream(
             &samples,
             opts,
@@ -160,6 +187,18 @@ pub(super) fn stream_transcription(
                 should_abort: Some(Box::new(move || {
                     abort_for_poll.load(Ordering::SeqCst) || final_tx.is_closed()
                 })),
+                on_checkpoint: origin.filter(|_| checkpoints).map(|origin| {
+                    Box::new(move |checkpoint: whisper_rs::Checkpoint| {
+                        let _ = send_event(
+                            &checkpoint_tx,
+                            serde_json::json!({
+                                "type": "checkpoint",
+                                "time": format::cs_to_seconds(checkpoint.centiseconds()),
+                                "state": origin.state(checkpoint),
+                            }),
+                        );
+                    }) as Box<dyn FnMut(whisper_rs::Checkpoint) + Send>
+                }),
             },
         );
 
@@ -220,6 +259,21 @@ fn segment_event(turn: speakers::Turn) -> serde_json::Value {
         event["words"] = serde_json::json!(format::verbose_words(turn.words));
     }
     event
+}
+
+fn send_audio_error(
+    tx: &tokio::sync::mpsc::UnboundedSender<Result<bytes::Bytes, std::convert::Infallible>>,
+    err: &anyhow::Error,
+) {
+    let (_, code, message) = audio_error(err);
+    let _ = send_event(
+        tx,
+        serde_json::json!({
+            "type": "error",
+            "code": code,
+            "message": message,
+        }),
+    );
 }
 
 fn send_stage(

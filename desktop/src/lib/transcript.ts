@@ -34,6 +34,39 @@ export function speakerName(speaker: number, label: string, names?: SpeakerNames
 	return chosen || `${label} ${speaker + 1}`
 }
 
+/**
+ * Every line of one speaker given to another: one person the engine heard as two. The one that stays
+ * keeps its name, or takes the other's when it has none. No other speaker changes its number.
+ */
+export function mergeSpeakers(segments: Segment[], names: SpeakerNames | undefined, from: number, into: number) {
+	const { [from]: given, ...speakerNames } = names ?? {}
+	if (given?.trim() && !speakerNames[into]?.trim()) speakerNames[into] = given.trim()
+	return { segments: segments.map((segment) => (segment.speaker === from ? { ...segment, speaker: into } : segment)), speakerNames }
+}
+
+/** The engine's number of a speaker that was merged, and the speaker its lines went to. */
+export type SpeakerMerges = Record<number, number>
+
+/** `merges` and one more. Each one leads straight to the speaker that is left. */
+export function addMerge(merges: SpeakerMerges | undefined, from: number, into: number): SpeakerMerges {
+	const moved = Object.entries(merges ?? {}).map(([speaker, target]) => [speaker, target === from ? into : target])
+	return { ...Object.fromEntries(moved), [from]: into }
+}
+
+/** Lines the engine wrote after speakers were merged. */
+export function applyMerges(segments: Segment[], merges: SpeakerMerges | undefined): Segment[] {
+	if (!merges) return segments
+	return segments.map((segment) => {
+		const into = segment.speaker == null ? undefined : merges[segment.speaker]
+		return into === undefined ? segment : { ...segment, speaker: into }
+	})
+}
+
+/** Marks a line nobody was recognized on where it follows a named one, which would otherwise seem to go on. */
+export function unknownSpeaker(label: string): string {
+	return `${label} ?`
+}
+
 export function formatTimestamp(seconds: number, alwaysIncludeHours: boolean, decimalMarker: string, includeMilliseconds: boolean = true): string {
 	if (seconds < 0) {
 		throw new Error('Non-negative timestamp expected')

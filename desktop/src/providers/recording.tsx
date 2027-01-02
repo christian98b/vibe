@@ -4,7 +4,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { platform } from '@tauri-apps/plugin-os'
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { resolveRecordingSources, warnDeviceFallback, type AudioDevice, type RecordingSourceChoice } from '~/lib/audio'
+import { resolveRecordingSources, warnDeviceFallback, warnStartFallbacks, type AudioDevice, type RecordingSourceChoice } from '~/lib/audio'
 import { CONFIG_KEYS } from '~/lib/config-keys'
 import { readConfig, writeConfigNow } from '~/lib/config-store'
 import { dictationSession } from '~/lib/dictation-session'
@@ -56,6 +56,8 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
 			recorder: {
 				start: recorder.startRecord,
 				stop: recorder.stopRecording,
+				pause: recorder.pauseRecording,
+				resume: recorder.resumeRecording,
 				state: recorder.recordingState,
 				complete: recorder.completeRecording,
 				listInterrupted: recorder.listInterruptedRecordings,
@@ -82,6 +84,7 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
 				error: (title, options) => void toast.error(title, { position: 'bottom-center', ...options }),
 			},
 			deviceFallback: warnDeviceFallback,
+			startFallbacks: warnStartFallbacks,
 			reportError: (message) => errorModalRef.current?.({ log: message, open: true }),
 			saveProject: (finish) => {
 				const current = preferenceRef.current
@@ -118,23 +121,24 @@ export function useRecordingLevels(): RecordingLevels {
 	return useSyncExternalStore(controller.subscribeLevels, controller.getLevels)
 }
 
-/** Whole seconds since the recording started; runs between statuses and stops while saving. */
+/** Whole seconds recorded; runs between statuses, and stands still while paused or saving. */
 export function useRecordingElapsed(): number {
 	const controller = useRecordingController()
-	const { phase } = useRecordingState()
+	const { phase, paused } = useRecordingState()
 	const [seconds, setSeconds] = useState(0)
 
 	useEffect(() => {
 		const read = () => {
 			const { elapsedMs, at } = controller.getLevels()
-			const running = controller.getSnapshot().phase === 'recording'
+			const current = controller.getSnapshot()
+			const running = current.phase === 'recording' && !current.paused
 			setSeconds(Math.floor((elapsedMs + (running ? Date.now() - at : 0)) / 1000))
 		}
 		read()
 		if (phase !== 'recording') return
 		const timer = window.setInterval(read, 250)
 		return () => window.clearInterval(timer)
-	}, [controller, phase])
+	}, [controller, phase, paused])
 
 	return seconds
 }

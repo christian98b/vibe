@@ -73,7 +73,17 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
 	readDir: async () => [],
 }))
 
-import { deleteTranscript, readTranscript, renameTranscript, resolveProjectAudio, saveTranscript } from './transcripts-store'
+import { mergeSpeakers } from './transcript'
+import {
+	deleteTranscript,
+	readTranscript,
+	removeStagedMedia,
+	renameTranscript,
+	resolveProjectAudio,
+	saveTranscript,
+	updateTranscriptSegments,
+	updateTranscriptText,
+} from './transcripts-store'
 
 const createdAt = new Date(2026, 7, 26, 10, 20, 30)
 const segments = [{ start: 0, stop: 100, text: 'Hello' }]
@@ -86,6 +96,26 @@ beforeEach(() => {
 })
 
 describe('project media ownership', () => {
+	it('keeps where an unfinished transcript goes on, marks it edited, and forgets both once it is finished', async () => {
+		disk.files.set('/user/talk.wav', 'audio')
+		const segments = [{ start: 0, stop: 100, text: 'One' }]
+		const resume = { state: '{"seed":18446744073709551615}', time: 1, progress: 10, settings: 's', lines: 1 }
+		const saved = await saveTranscript({ name: 'Talk', sourcePath: '/user/talk.wav', segments, resume })
+		const path = saved!.recordPath
+		expect(await readTranscript(path)).toMatchObject({ resume, edited: undefined })
+		await updateTranscriptSegments(path, [{ start: 0, stop: 100, text: 'Mine' }])
+		expect(await readTranscript(path)).toMatchObject({ resume, edited: true })
+		await updateTranscriptSegments(path, segments, { 0: 'Dana' }, { 1: 0 })
+		expect(await readTranscript(path)).toMatchObject({ resume: { ...resume, merged: { 1: 0 } }, edited: true, speakerNames: { 0: 'Dana' } })
+		await updateTranscriptText(path, { segments })
+		const finished = await readTranscript(path)
+		expect([finished?.resume, finished?.edited]).toEqual([undefined, undefined])
+
+		// A damaged point is no point: the text still opens.
+		disk.files.set(path, JSON.stringify({ ...finished, resume: { time: 1 } }))
+		expect(await readTranscript(path)).toMatchObject({ segments, resume: undefined })
+	})
+
 	it('persists an untranscribed recording as a playable empty project', async () => {
 		disk.files.set('/temp/meeting.wav', new Uint8Array([1, 2, 3]))
 
@@ -124,6 +154,29 @@ describe('project media ownership', () => {
 		const audioPath = record && (await resolveProjectAudio(recordPath!.recordPath, record))
 		expect(audioPath).toBe('/media/projects/Record-capture-20260826-102030/audio.wav')
 		expect(record?.sourcePath).toBe(audioPath)
+	})
+
+	it('points a project at its own copy while a run still reads the downloaded file', async () => {
+		disk.files.set('/temp/talk.m4a', new Uint8Array([1, 2, 3]))
+		const saved = await saveTranscript({
+			name: 'Talk',
+			sourcePath: '/temp/talk.m4a',
+			projectsPath: '/media/projects',
+			moveSourceMedia: true,
+			sourceInUse: true,
+			createdAt,
+			segments,
+		})
+		expect(disk.files.has('/temp/talk.m4a')).toBe(true)
+		expect((await readTranscript(saved!.recordPath))?.sourcePath).toBe(saved!.mediaPath)
+
+		// Finished later, under another title: as if it had been saved only then.
+		await removeStagedMedia('/temp/talk.m4a')
+		const finished = await renameTranscript(saved!.recordPath, 'Final', new Date(2026, 7, 26, 11, 0, 0))
+		expect(finished?.path).toBe('/media/projects/Final-20260826-110000/transcript.vibe.json')
+		const record = await readTranscript(finished!.path)
+		expect(record).toMatchObject({ name: 'Final', sourcePath: finished!.mediaPath, createdAt: new Date(2026, 7, 26, 11, 0, 0).toISOString() })
+		expect(disk.files.has(record!.sourcePath)).toBe(true)
 	})
 
 	it('copies imported media and leaves the user-owned source untouched', async () => {
@@ -282,4 +335,35 @@ describe('deleteTranscript', () => {
 		expect(disk.files.has('/documents/Vibe/Legacy-20260826-102030.vibe.json')).toBe(false)
 		expect(disk.directories.has('/documents/Vibe')).toBe(true)
 	})
+})
+
+it('reopens a merged transcript with the speakers it was merged to, and everything else as it was', async () => {
+	disk.files.set('/media/call.wav', new Uint8Array([1]))
+	const words = [{ start: 100, stop: 190, text: ' Edited' }]
+	const talk = [
+		{ start: 0, stop: 100, text: 'Hello', speaker: 0 },
+		{ start: 100, stop: 200, text: 'Edited', speaker: 1, words },
+		{ start: 200, stop: 300, text: 'Nobody' },
+	]
+	const saved = await saveTranscript({
+		name: 'Call',
+		sourcePath: '/media/call.wav',
+		projectsPath: '/media/projects',
+		createdAt,
+		segments: talk,
+		speakerNames: { 1: 'Dana' },
+		summary: 'A call',
+	})
+	const before = await readTranscript(saved!.recordPath)
+	const merged = mergeSpeakers(before!.segments, before!.speakerNames, 1, 0)
+	expect(await updateTranscriptSegments(saved!.recordPath, merged.segments, merged.speakerNames)).toBe(true)
+	expect(await readTranscript(saved!.recordPath)).toEqual({
+		...before,
+		segments: [talk[0], { ...talk[1], speaker: 0 }, talk[2]],
+		speakerNames: { 0: 'Dana' },
+	})
+	// Undone: both speakers are back in the file. An edit of a line alone keeps the names it finds.
+	await updateTranscriptSegments(saved!.recordPath, before!.segments, before!.speakerNames)
+	await updateTranscriptSegments(saved!.recordPath, before!.segments)
+	expect(await readTranscript(saved!.recordPath)).toEqual(before)
 })

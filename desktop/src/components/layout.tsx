@@ -5,6 +5,7 @@ import { useLocation } from 'react-router-dom'
 import { getTextDirection } from '~/paraglide/runtime.js'
 import { m } from '~/paraglide/messages.js'
 import { Button } from '~/components/ui/button'
+import { settingsFromHash } from '~/lib/app'
 import { cn } from '~/lib/style'
 import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip'
 import { UpdaterContext } from '~/providers/updater'
@@ -12,6 +13,7 @@ import SettingsModal from './settings-modal'
 import PageTransition from './page-transition'
 import ModelDownloadPrompt from './model-download-prompt'
 import UpdateBanner from './update-banner'
+import { useAppShortcut } from '~/lib/app-shortcut'
 
 /**
  * The topbar lives here but the Recents sidebar belongs to the main page, so the toggle travels as
@@ -72,7 +74,13 @@ export function SidebarToggleButton() {
 					className="relative h-9 w-9 text-muted-ink transition-colors duration-150 hover:bg-metal hover:text-ink [&_svg]:size-[18px]"
 					onClick={() => window.dispatchEvent(new CustomEvent(TOGGLE_SIDEBAR_EVENT))}>
 					<PanelLeft strokeWidth={1.75} />
-					{hint && <span aria-hidden className="absolute end-1 top-1 h-2 w-2 rounded-full bg-signal ring-2 ring-paper motion-safe:animate-pulse" />}
+					{hint && (
+						// Pulses three times, then rests: an update can wait for days, and an endless animation keeps the GPU awake.
+						<span
+							aria-hidden
+							className="absolute end-1 top-1 h-2 w-2 rounded-full bg-signal ring-2 ring-paper motion-safe:animate-[pulse_2s_cubic-bezier(0.4,0,0.6,1)_3]"
+						/>
+					)}
 				</Button>
 			</TooltipTrigger>
 			<TooltipContent>{hint ? m.updateAvailableOpenRecents() : m.toggleRecents()}</TooltipContent>
@@ -86,9 +94,11 @@ interface LayoutProps {
 	sidebar?: ReactNode
 	/** Full-width bar docked at the very bottom of the window (player). */
 	bottomBar?: ReactNode
+	/** Small status at the end of the title bar strip. */
+	titlebarEnd?: ReactNode
 }
 
-export default function Layout({ children, sidebar, bottomBar }: LayoutProps) {
+export default function Layout({ children, sidebar, bottomBar, titlebarEnd }: LayoutProps) {
 	const [settingsVisible, setSettingsVisible] = useState(false)
 	const [settingsScrollTo, setSettingsScrollTo] = useState<string | undefined>(undefined)
 	// Only the main page renders a Recents sidebar, so only it gets the toggle.
@@ -98,6 +108,8 @@ export default function Layout({ children, sidebar, bottomBar }: LayoutProps) {
 		setSettingsScrollTo(scrollTo)
 		setSettingsVisible(true)
 	}
+
+	useAppShortcut('settings', () => openSettings(), { whileTyping: true })
 
 	useEffect(() => {
 		// Vibrancy: the macOS window is transparent; html/body must not paint over it.
@@ -110,9 +122,8 @@ export default function Layout({ children, sidebar, bottomBar }: LayoutProps) {
 			openSettings(scrollTo)
 		}
 		window.addEventListener('vibe:open-settings', onOpenSettings)
-		if (window.location.hash === '#settings') {
-			openSettings()
-		}
+		const requested = settingsFromHash(window.location.hash)
+		if (requested) openSettings(requested.section)
 		return () => window.removeEventListener('vibe:open-settings', onOpenSettings)
 	}, [])
 
@@ -131,7 +142,10 @@ export default function Layout({ children, sidebar, bottomBar }: LayoutProps) {
 			<div className="flex min-h-0 flex-1" style={{ direction: 'ltr' }}>
 				{sidebar}
 				<div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background" style={{ direction: getTextDirection() }}>
-					<header data-tauri-drag-region className="flex h-14 shrink-0 items-center justify-end gap-4 border-b border-line pe-4"></header>
+					{/* On the physical right in every locale: the recording bar is centred on this strip. */}
+					<header data-tauri-drag-region style={{ direction: 'ltr' }} className="flex h-14 shrink-0 items-center justify-end gap-4 border-b border-line pe-4">
+						{titlebarEnd}
+					</header>
 					{/* Below the drag strip, so the titlebar and traffic lights stay put; above every page's content. */}
 					<UpdateBanner />
 					{/*

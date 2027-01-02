@@ -5,19 +5,27 @@ use super::engine::SourceSpec;
 use super::io::Clock;
 use super::live::SourceFailure;
 use super::manifest::Role;
+use super::mic_fallback::{self, Cause, Format, FormatRange, Listed, OpenFailure};
 use super::wav::{SampleFormat, WavFormat};
 use crate::cmd::audio::{device_name, pick_device, AudioDevice, DeviceFallback};
-use cpal::traits::{DeviceTrait, StreamTrait};
-use cpal::{Device, FromSample, Sample, SizedSample, Stream};
+use crate::cmd::permissions::{get_microphone_permission_status, PermissionStatus};
+use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::{Device, FromSample, Sample, SizedSample, Stream, StreamInstant};
 use eyre::{bail, Context, Result};
 use std::sync::mpsc::Sender;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+/// How long trying other formats and microphones may take; a device can need a second to refuse.
+const FALLBACK_BUDGET: Duration = Duration::from_secs(5);
 
 /// What the streams send to the session's writer thread.
 pub enum Msg {
     Chunk {
         source: usize,
         at_ns: u64,
+        /// How long before `at_ns` the first sample was captured, as the device tells it.
+        latency_ns: Option<u64>,
         data: Vec<u8>,
         peak: f32,
     },
@@ -35,6 +43,12 @@ unsafe impl Send for StreamHandle {}
 unsafe impl Sync for StreamHandle {}
 
 impl StreamHandle {
+    pub fn play(&self) -> Result<()> {
+        self.0.play()?;
+        tracing::debug!("Stream started playing");
+        Ok(())
+    }
+
     /// Pause, then drop: no callback runs after this returns.
     pub fn stop(self) {
         tracing::debug!("Pausing stream");
@@ -44,13 +58,20 @@ impl StreamHandle {
     }
 }
 
-/// A source ready to stream: the device, how to open it, and how it will be described on disk.
+/// A source whose stream is built, and silent until [`StreamHandle::play`]: the device took the
+/// format in `spec`, so that is what its files are written in.
 pub struct Opened {
-    device: Device,
-    config: cpal::StreamConfig,
-    sample_format: cpal::SampleFormat,
+    pub stream: StreamHandle,
     pub spec: SourceSpec,
     pub fallback: Option<DeviceFallback>,
+}
+
+/// Where a stream's buffers go: to the writer thread, as source number `source`.
+#[derive(Clone)]
+pub struct Sink {
+    pub source: usize,
+    pub tx: Sender<Msg>,
+    pub clock: Arc<dyn Clock>,
 }
 
 /// Peak magnitude of a buffer, normalized to 0..1. Every sample counts: a stride would only ever
@@ -71,7 +92,7 @@ where
 }
 
 /// The on-disk format for a device format: 16-bit stays 16-bit, everything wider becomes float.
-fn wav_sample_format(format: cpal::SampleFormat) -> Result<SampleFormat> {
+pub(super) fn wav_sample_format(format: cpal::SampleFormat) -> Result<SampleFormat> {
     match format {
         cpal::SampleFormat::I8 | cpal::SampleFormat::I16 => Ok(SampleFormat::I16),
         cpal::SampleFormat::I32 | cpal::SampleFormat::F32 => Ok(SampleFormat::F32),
@@ -121,7 +142,6 @@ fn output_device_and_config(
     // requires this path to build an input stream from an output device.
     #[cfg(target_os = "macos")]
     {
-        use cpal::traits::HostTrait;
         use eyre::ContextCompat;
         // Without the permission CoreAudio still opens the stream and records silence, so fail
         // clearly instead of handing back an empty recording.
@@ -166,9 +186,8 @@ fn pulse_server_name() -> Option<String> {
 /// opened as f32 (the server converts), and the buffer request depends on which server it is:
 /// see [`super::linux::pulse_buffer`].
 #[cfg(target_os = "linux")]
-fn open_pulse(host: &cpal::Host, requested: &AudioDevice) -> Result<Opened> {
+fn open_pulse(host: &cpal::Host, requested: &AudioDevice, sink: &Sink) -> Result<Opened> {
     use super::linux::{monitor_id, pulse_buffer, PulseBuffer};
-    use cpal::traits::HostTrait;
     use eyre::ContextCompat;
     let (device, fallback, name) = if requested.is_input {
         let (device, fallback) = pick_device(host, requested)?;
@@ -184,15 +203,16 @@ fn open_pulse(host: &cpal::Host, requested: &AudioDevice) -> Result<Opened> {
             // Named after the sink, as the list showed it; the device itself is "Monitor of ...".
             Some(device) => (device, None, requested.name.clone()),
             None => {
-                let sink = host.default_output_device().context("No system audio output is available")?;
-                let sink_id = sink.id().context("The default output has no id")?.to_string();
+                let output = host.default_output_device().context("No system audio output is available")?;
+                let sink_id = output.id().context("The default output has no id")?.to_string();
                 let device = by_id(&monitor_id(&sink_id)).context("The default output cannot be recorded")?;
                 let fallback = (!requested.id.is_empty()).then(|| DeviceFallback {
                     requested: requested.name.clone(),
-                    used: device_name(&sink),
+                    used: device_name(&output),
                     is_input: false,
+                    reason: None,
                 });
-                (device, fallback, device_name(&sink))
+                (device, fallback, device_name(&output))
             }
         }
     };
@@ -221,26 +241,128 @@ fn open_pulse(host: &cpal::Host, requested: &AudioDevice) -> Result<Opened> {
             // The server keeps what a late client has not read yet: late is never lost.
             fill_gaps: false,
         },
-        device,
-        config,
-        sample_format: cpal::SampleFormat::F32,
+        stream: build_stream(&device, config, cpal::SampleFormat::F32, sink)?,
         fallback,
     })
 }
 
-/// Choose the device and format for one requested source. Opens nothing yet.
-pub fn open(host: &cpal::Host, requested: &AudioDevice) -> Result<Opened> {
+fn format_of(config: &cpal::SupportedStreamConfig) -> Format {
+    Format {
+        channels: config.channels(),
+        sample_rate: config.sample_rate(),
+        sample_format: config.sample_format(),
+    }
+}
+
+fn build_format(device: &Device, format: Format, sink: &Sink) -> std::result::Result<StreamHandle, cpal::Error> {
+    let config = cpal::StreamConfig {
+        channels: format.channels,
+        sample_rate: format.sample_rate,
+        buffer_size: cpal::BufferSize::Default,
+    };
+    build_stream(device, config, format.sample_format, sink)
+}
+
+/// Open a microphone in the first format it takes. Another microphone is only used in place of
+/// the system default, never of one the user picked, and comes back as a fallback to warn about.
+fn open_microphone(
+    host: &cpal::Host,
+    requested: &AudioDevice,
+    sink: &Sink,
+) -> Result<(Device, Format, StreamHandle, Option<DeviceFallback>)> {
+    let (chosen, missing) = pick_device(host, requested)?;
+    let deadline = Instant::now() + FALLBACK_BUDGET;
+    let may_substitute = requested.follows_default && missing.is_none();
+    let failed_id = chosen.id().map(|id| id.to_string()).unwrap_or_default();
+    let others = || {
+        if !may_substitute || Instant::now() >= deadline {
+            return Vec::new();
+        }
+        let devices: Vec<Device> = host.devices().map(Iterator::collect).unwrap_or_default();
+        let listed: Vec<Listed> = devices
+            .iter()
+            .map(|device| {
+                let description = device.description().ok();
+                Listed {
+                    id: device.id().map(|id| id.to_string()).unwrap_or_default(),
+                    is_input: device.supports_input(),
+                    device_type: description.as_ref().map(|d| d.device_type()).unwrap_or_default(),
+                    interface_type: description.as_ref().map(|d| d.interface_type()).unwrap_or_default(),
+                }
+            })
+            .collect();
+        mic_fallback::substitutes(&failed_id, &listed)
+            .into_iter()
+            .map(|index| devices[index].clone())
+            .collect()
+    };
+    let open = |device: &Device| {
+        mic_fallback::open_formats(
+            device.default_input_config().map(|config| format_of(&config)),
+            || {
+                let ranges = device.supported_input_configs()?;
+                Ok(ranges
+                    .map(|range| FormatRange {
+                        channels: range.channels(),
+                        min_rate: range.min_sample_rate(),
+                        max_rate: range.max_sample_rate(),
+                        sample_format: range.sample_format(),
+                    })
+                    .collect())
+            },
+            &|| Instant::now() >= deadline,
+            |format| build_format(device, format, sink),
+        )
+        .map_err(explain_permission)
+    };
+    let requested_name = device_name(&chosen);
+    let (device, (format, stream), failure) =
+        mic_fallback::open_device(chosen, others, open).map_err(|failure| eyre::eyre!("{failure}"))?;
+    let fallback = missing.or_else(|| {
+        failure.map(|failure| DeviceFallback {
+            requested: requested_name,
+            used: device_name(&device),
+            is_input: true,
+            reason: Some(failure.to_string()),
+        })
+    });
+    if let Some(DeviceFallback {
+        requested,
+        used,
+        reason: Some(reason),
+        ..
+    }) = &fallback
+    {
+        tracing::warn!("The default microphone {requested:?} did not open ({reason}); recording from {used:?} instead");
+    }
+    Ok((device, format, stream, fallback))
+}
+
+/// CoreAudio fails in many ways without the microphone permission, none of which say so.
+fn explain_permission(mut failure: OpenFailure) -> OpenFailure {
+    if matches!(
+        get_microphone_permission_status(),
+        PermissionStatus::Denied | PermissionStatus::Restricted
+    ) {
+        failure.cause = Cause::AccessDenied;
+    }
+    failure
+}
+
+/// Choose the device and format for one requested source, and build its stream without starting it.
+pub fn open(host: &cpal::Host, requested: &AudioDevice, sink: &Sink) -> Result<Opened> {
     tracing::debug!("Recording from device: {} ({})", requested.name, requested.id);
     #[cfg(target_os = "linux")]
     if host.id() == cpal::HostId::PulseAudio {
-        return open_pulse(host, requested);
+        return open_pulse(host, requested, sink);
     }
-    let (device, config, fallback) = if requested.is_input {
-        let (device, fallback) = pick_device(host, requested)?;
-        let config = device.default_input_config().context("Failed to get default input config")?;
-        (device, config, fallback)
+    let (device, format, stream, fallback) = if requested.is_input {
+        open_microphone(host, requested, sink)?
     } else {
-        output_device_and_config(host, requested)?
+        let (device, config, fallback) = output_device_and_config(host, requested)?;
+        let format = format_of(&config);
+        let stream = build_format(&device, format, sink)?;
+        (device, format, stream, fallback)
     };
     Ok(Opened {
         spec: SourceSpec {
@@ -248,38 +370,61 @@ pub fn open(host: &cpal::Host, requested: &AudioDevice) -> Result<Opened> {
             device_name: device_name(&device),
             device_id: device.id().map(|id| id.to_string()).unwrap_or_default(),
             format: WavFormat {
-                sample_rate: config.sample_rate(),
-                channels: config.channels(),
-                sample_format: wav_sample_format(config.sample_format())?,
+                sample_rate: format.sample_rate,
+                channels: format.channels,
+                sample_format: wav_sample_format(format.sample_format)?,
             },
             fill_gaps: true,
         },
-        sample_format: config.sample_format(),
-        config: config.into(),
-        device,
+        stream,
         fallback,
     })
 }
 
+/// How long ago the first sample of a buffer was captured. cpal's `callback` is the present, except
+/// on macOS, where it is the device's own time for the buffer: a callback that runs late does not
+/// show in it. There the present comes from `now_ns`, on the same clock.
+fn latency_ns(capture: StreamInstant, callback: StreamInstant, now_ns: Option<u64>) -> Option<u64> {
+    let now = now_ns.map_or(callback, |now_ns| StreamInstant::from_nanos(now_ns).max(callback));
+    now.checked_duration_since(capture).map(|latency| latency.as_nanos() as u64)
+}
+
+/// The clock CoreAudio stamps buffers with (`mach_absolute_time`), in nanoseconds.
+#[cfg(target_os = "macos")]
+fn host_now_ns() -> Option<u64> {
+    let mut now = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    // SAFETY: `now` outlives the call that fills it in.
+    let failed = unsafe { libc::clock_gettime(libc::CLOCK_UPTIME_RAW, &mut now) } != 0;
+    (!failed).then_some(now.tv_sec as u64 * 1_000_000_000 + now.tv_nsec as u64)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn host_now_ns() -> Option<u64> {
+    None
+}
+
 fn build_typed<T>(
-    opened: &Opened,
-    source: usize,
-    tx: Sender<Msg>,
-    clock: Arc<dyn Clock>,
+    device: &Device,
+    config: cpal::StreamConfig,
+    sink: &Sink,
     to_bytes: fn(&[T]) -> Vec<u8>,
-) -> Result<Stream>
+) -> std::result::Result<Stream, cpal::Error>
 where
     T: SizedSample + 'static,
     f32: FromSample<T>,
 {
+    let Sink { source, tx, clock } = sink.clone();
     let errors = tx.clone();
-    let stream = opened.device.build_input_stream(
-        opened.config,
-        move |data: &[T], _: &_| {
+    device.build_input_stream(
+        config,
+        move |data: &[T], info: &cpal::InputCallbackInfo| {
             let at_ns = clock.now_ns();
+            let told = info.timestamp();
+            let latency_ns = latency_ns(told.capture, told.callback, host_now_ns());
             tx.send(Msg::Chunk {
                 source,
                 at_ns,
+                latency_ns,
                 data: to_bytes(data),
                 peak: buffer_peak(data),
             })
@@ -298,21 +443,25 @@ where
             }
         },
         None,
-    )?;
-    Ok(stream)
+    )
 }
 
-/// Build the source's stream and start it. Every buffer goes to `tx` as source number `source`.
-pub fn start_stream(opened: &Opened, source: usize, tx: Sender<Msg>, clock: Arc<dyn Clock>) -> Result<StreamHandle> {
-    let stream = match opened.sample_format {
-        cpal::SampleFormat::I8 => build_typed::<i8>(opened, source, tx, clock, bytes_from_i8),
-        cpal::SampleFormat::I16 => build_typed::<i16>(opened, source, tx, clock, bytes_from_i16),
-        cpal::SampleFormat::I32 => build_typed::<i32>(opened, source, tx, clock, bytes_from_i32),
-        cpal::SampleFormat::F32 => build_typed::<f32>(opened, source, tx, clock, bytes_from_f32),
-        sample_format => bail!("Unsupported sample format '{}'", sample_format),
+fn build_stream(
+    device: &Device,
+    config: cpal::StreamConfig,
+    sample_format: cpal::SampleFormat,
+    sink: &Sink,
+) -> std::result::Result<StreamHandle, cpal::Error> {
+    let stream = match sample_format {
+        cpal::SampleFormat::I8 => build_typed::<i8>(device, config, sink, bytes_from_i8),
+        cpal::SampleFormat::I16 => build_typed::<i16>(device, config, sink, bytes_from_i16),
+        cpal::SampleFormat::I32 => build_typed::<i32>(device, config, sink, bytes_from_i32),
+        cpal::SampleFormat::F32 => build_typed::<f32>(device, config, sink, bytes_from_f32),
+        sample_format => Err(cpal::Error::with_message(
+            cpal::ErrorKind::UnsupportedConfig,
+            format!("Unsupported sample format '{sample_format}'"),
+        )),
     }?;
-    stream.play()?;
-    tracing::debug!("Stream started playing");
     Ok(StreamHandle(stream))
 }
 
@@ -335,6 +484,32 @@ mod tests {
         let wide = bytes_from_i32(&[i32::MIN, 1 << 30]);
         assert_eq!(f32::from_le_bytes(wide[0..4].try_into().unwrap()), -1.0);
         assert_eq!(f32::from_le_bytes(wide[4..8].try_into().unwrap()), 0.5);
+    }
+
+    #[test]
+    fn a_late_callback_does_not_make_its_audio_newer() {
+        let at = |ms: u64| StreamInstant::from_nanos(ms * 1_000_000);
+        // Captured at 1000 ms, stamped by the device at 1020, delivered at 1120.
+        assert_eq!(latency_ns(at(1000), at(1020), Some(1_120_000_000)), Some(120_000_000));
+        assert_eq!(latency_ns(at(1000), at(1020), None), Some(20_000_000));
+        // A stamp ahead of the clock is believed over it.
+        assert_eq!(latency_ns(at(1000), at(1020), Some(1_010_000_000)), Some(20_000_000));
+        assert_eq!(latency_ns(at(1000), at(990), None), None);
+    }
+
+    /// The clock must be the one cpal converts CoreAudio's host time to.
+    #[cfg(target_os = "macos")]
+    #[allow(deprecated)]
+    #[test]
+    fn the_host_clock_is_core_audios() {
+        let mut base = libc::mach_timebase_info { numer: 0, denom: 0 };
+        // SAFETY: `base` outlives the call that fills it in.
+        let host = unsafe {
+            libc::mach_timebase_info(&mut base);
+            libc::mach_absolute_time()
+        };
+        let host_ns = (u128::from(host) * u128::from(base.numer) / u128::from(base.denom)) as u64;
+        assert!(host_now_ns().unwrap().abs_diff(host_ns) < 50_000_000);
     }
 
     #[test]

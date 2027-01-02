@@ -2,6 +2,8 @@ use anyhow::{bail, Context as _};
 use serde::Serialize;
 use whisper_rs::{ContextOptions, Segment, StreamCallbacks, TranscribeOptions, TranscribeResult, Word};
 
+use crate::short_clip::ShortClip;
+
 /// Centiseconds per encoder frame of the Parakeet and Nemotron FastConformers (80 ms).
 const FRAME_CS: i64 = 8;
 
@@ -54,6 +56,12 @@ pub fn is_gguf(path: &str) -> bool {
 
     let mut magic = [0u8; 4];
     std::fs::File::open(path).is_ok_and(|mut file| file.read_exact(&mut magic).is_ok()) && &magic == b"GGUF"
+}
+
+/// Whether one of the engines other than whisper.cpp reads the file: a GGUF, or
+/// one of TinyASR's own `.tzf` / `.tzf.gz` models.
+pub fn is_native_model(path: &str) -> bool {
+    is_gguf(path) || zipformer_rs::is_tinyasr(path)
 }
 
 /// Identifies a GGUF model by `general.architecture` and its head, without
@@ -131,8 +139,9 @@ impl Engine {
 
     /// Applies `options.no_gpu` and the shared Windows-on-ARM CPU policy.
     pub fn load(path: &str, mut options: ContextOptions) -> anyhow::Result<Self> {
-        // Report GGUF engine errors instead of handing a GGUF file to whisper.cpp.
-        if !path.ends_with(".gguf") && !is_gguf(path) {
+        // A GGUF file is never a whisper model, so report why the GGUF
+        // engines rejected it instead of handing it to whisper.cpp.
+        if !path.ends_with(".gguf") && !is_native_model(path) {
             options.no_gpu = crate::runtime_policy::no_gpu(options.no_gpu, false);
             return Ok(Self::Whisper(whisper_rs::Context::new(path, options)?));
         }
@@ -166,10 +175,34 @@ impl Engine {
         &mut self,
         samples: &[f32],
         options: TranscribeOptions,
+        mut callbacks: StreamCallbacks<'_>,
+    ) -> anyhow::Result<TranscribeResult> {
+        // Whisper pads every window to 30 s itself.
+        let clip = if self.requires_vad() { ShortClip::pad(samples) } else { None };
+        let Some(clip) = clip else {
+            return self.transcribe_samples(samples, options, callbacks);
+        };
+        let mut result = self.transcribe_samples(&clip.padded, options.clone(), clip.trim_callbacks(&mut callbacks))?;
+        if result.segments.is_empty() {
+            // The voice detector counts speech running to the end of the audio up to that end,
+            // so a word just long enough for it can be too short once silence follows.
+            result = self.transcribe_samples(samples, options, clip.trim_callbacks(&mut callbacks))?;
+        }
+        Ok(clip.trim(result))
+    }
+
+    fn transcribe_samples(
+        &mut self,
+        samples: &[f32],
+        options: TranscribeOptions,
         callbacks: StreamCallbacks<'_>,
     ) -> anyhow::Result<TranscribeResult> {
+        if let Self::Whisper(context) = self {
+            return context.transcribe_stream(samples, options, callbacks).map_err(Into::into);
+        }
+        let resume = region_checkpoint(&options)?;
         let mut result = match self {
-            Self::Whisper(context) => return context.transcribe_stream(samples, options, callbacks).map_err(Into::into),
+            Self::Whisper(_) => unreachable!("answered above"),
             Self::Nemotron { model, vad } => {
                 if options.translate {
                     bail!("Nemotron does not support translation");
@@ -196,11 +229,13 @@ impl Engine {
                     mut on_progress,
                     mut on_segment,
                     mut should_abort,
+                    mut on_checkpoint,
                 } = callbacks;
                 let result = model.transcribe_with(
                     &mut vad.as_mut().unwrap().1,
                     samples,
                     language,
+                    resume,
                     || should_abort.as_mut().is_some_and(|callback| callback()),
                     |transcription| {
                         if let Some(callback) = on_segment.as_mut() {
@@ -212,6 +247,11 @@ impl Engine {
                     |progress| {
                         if let Some(callback) = on_progress.as_mut() {
                             callback(progress);
+                        }
+                    },
+                    |checkpoint| {
+                        if let Some(callback) = on_checkpoint.as_mut() {
+                            callback(checkpoint.into());
                         }
                     },
                 )?;
@@ -236,12 +276,14 @@ impl Engine {
                     mut on_progress,
                     mut on_segment,
                     mut should_abort,
+                    mut on_checkpoint,
                 } = callbacks;
                 let result = model
                     .transcribe_with(
                         vad,
                         samples,
                         language,
+                        resume,
                         || should_abort.as_mut().is_some_and(|callback| callback()),
                         |transcription| {
                             if let (Some(callback), Some(segment)) =
@@ -253,6 +295,11 @@ impl Engine {
                         |progress| {
                             if let Some(callback) = on_progress.as_mut() {
                                 callback(progress);
+                            }
+                        },
+                        |checkpoint| {
+                            if let Some(callback) = on_checkpoint.as_mut() {
+                                callback(checkpoint.into());
                             }
                         },
                     )
@@ -395,6 +442,10 @@ fn parakeet_segment(transcription: &parakeet_rs::Transcription, tokenizer: &para
     })
 }
 
+fn region_checkpoint(options: &TranscribeOptions) -> Result<Option<vad_rs::RegionCheckpoint>, whisper_rs::Error> {
+    options.resume.clone().map(TryInto::try_into).transpose()
+}
+
 fn zipformer_transcribe(
     model: &zipformer_rs::Model,
     vad: &mut Option<(String, vad_rs::Vad)>,
@@ -413,11 +464,13 @@ fn zipformer_transcribe(
     } else {
         options.language.as_deref().unwrap_or("auto")
     };
+    let resume = region_checkpoint(&options)?;
     let vad = region_vad(vad, options.vad_model_path.as_deref(), "Zipformer")?;
     let StreamCallbacks {
         mut on_progress,
         mut on_segment,
         mut should_abort,
+        mut on_checkpoint,
     } = callbacks;
     let (tokenizer, frame_seconds) = (model.tokenizer(), model.info().frame_seconds);
     let result = model
@@ -425,6 +478,7 @@ fn zipformer_transcribe(
             vad,
             samples,
             language,
+            resume,
             || should_abort.as_mut().is_some_and(|callback| callback()),
             |transcription| {
                 if let (Some(callback), Some(segment)) = (
@@ -437,6 +491,11 @@ fn zipformer_transcribe(
             |progress| {
                 if let Some(callback) = on_progress.as_mut() {
                     callback(progress);
+                }
+            },
+            |checkpoint| {
+                if let Some(callback) = on_checkpoint.as_mut() {
+                    callback(checkpoint.into());
                 }
             },
         )
@@ -496,6 +555,8 @@ fn cohere_transcribe(
         mut on_progress,
         mut on_segment,
         mut should_abort,
+        // cohere_rs emits no checkpoints, so there is nothing to forward this to.
+        on_checkpoint: _,
     } = callbacks;
     let result = model
         .transcribe_with(
@@ -770,5 +831,16 @@ mod tests {
         std::fs::write(file.path(), b"lmgg\x01\x00\x00\x00").unwrap();
         assert!(!is_gguf(file.path().to_str().unwrap()));
         assert!(!is_gguf("/nonexistent/model.bin"));
+        assert!(!is_native_model(file.path().to_str().unwrap()));
+    }
+
+    #[test]
+    fn a_tinyasr_model_is_recognized_by_its_contents() {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let path = file.path().to_str().unwrap();
+        std::fs::write(path, b"TZF7\x00\x00\x00\x00\x01\x00\x00\x00\x04\x00arch\x09\x00conformer").unwrap();
+        assert!(is_native_model(path) && !is_gguf(path));
+        let error = probe_gguf(path).unwrap_err();
+        assert!(format!("{error:#}").contains("conformer"), "{error:#}");
     }
 }

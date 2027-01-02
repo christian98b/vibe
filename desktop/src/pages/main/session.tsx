@@ -4,19 +4,22 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { m } from '~/paraglide/messages.js'
-import * as config from '~/lib/config'
 import { pathToNamedPath } from '~/lib/fs'
+import { collectMedia, mediaExtensions } from '~/lib/media-paths'
 import { listInstalledModels, type InstalledModel } from '~/lib/model'
 import { notifyTranscriptsChanged } from '~/lib/transcripts-store'
 import type { NamedPath, ProjectSource } from '~/lib/types'
 import { useConfirmExit } from '~/lib/use-confirm-exit'
 import { isLive } from '~/lib/recording-controller'
-import { useFilesContext } from '~/providers/files-provider'
 import { useRecordingController } from '~/providers/recording'
 import { usePreferenceProvider, type Preference } from '~/providers/preference'
 import { useDropTarget } from './hooks/use-drop-target'
 import { useAudioDownload } from './hooks/use-audio-download'
 import { useRecording } from './hooks/use-recording'
+import { hasUnsavedText } from './hooks/queue-engine'
+import { useOpenedFiles } from './hooks/use-opened-files'
+import { useFasterModel, type FasterModel } from './hooks/use-faster-model'
+import { useTimeLeft } from './hooks/use-time-left'
 import { useSummaries, type Summaries } from './hooks/use-summaries'
 import { useTranscribeQueue, type TranscribeQueue } from './hooks/use-transcribe-queue'
 
@@ -34,6 +37,12 @@ type AudioDownload = ReturnType<typeof useAudioDownload>
 export interface Session {
 	mode: SessionMode
 	queue: TranscribeQueue
+	/** Minutes left for the file being transcribed, 0 for less than one, null while it cannot be told. */
+	timeLeft: number | null
+	/** The same for the whole batch, the running file included. */
+	batchTimeLeft: number | null
+	/** A faster model to offer while the running file is really slow. */
+	fasterModel: FasterModel | null
 	/** AI summaries of finished transcripts (settings → Summarize). */
 	summaries: Summaries
 	preference: Preference
@@ -47,7 +56,7 @@ export interface Session {
 	link: AudioDownload
 	collectingFolder: boolean
 	browse: () => Promise<void>
-	startNew: () => void
+	startNew: () => Promise<void>
 }
 
 const SessionContext = createContext<Session | null>(null)
@@ -58,17 +67,17 @@ export function useSession() {
 	return session
 }
 
-const mediaExtensions = [...config.audioExtensions, ...config.videoExtensions]
-
 export function SessionProvider({ children }: { children: ReactNode }) {
 	const navigate = useNavigate()
 	const preference = usePreferenceProvider()
 	const recordingController = useRecordingController()
-	const { files, setFiles } = useFilesContext()
 	const queue = useTranscribeQueue()
+	const { timeLeft, wholeMs, batchTimeLeft } = useTimeLeft(queue.jobs, queue.batch)
+	const fasterModel = useFasterModel(queue, wholeMs)
 	const summaries = useSummaries(queue)
 	const [panel, setPanel] = useState<IdlePanel>('none')
 	const [collectingFolder, setCollectingFolder] = useState(false)
+	const [modelChecked, setModelChecked] = useState(false)
 	const recoveryRef = useRef<Promise<number>>(Promise.resolve(0))
 	const [recoveredRecordings, setRecoveredRecordings] = useState<Record<string, RecoveredRecording>>({})
 
@@ -85,52 +94,41 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 		recordingCompletionRef.current = { hydrate: queue.hydrate, transcribeJob: queue.transcribeJob, preference }
 	}, [preference, queue.hydrate, queue.transcribeJob])
 
-	const enqueuePaths = useCallback(
-		async (paths: string[], source: ProjectSource) => {
-			const files: NamedPath[] = []
-			for (const item of paths) {
-				// A picked or dropped path may be a folder — detect and expand to its media files.
-				const isMediaFile = mediaExtensions.some((ext) => item.toLowerCase().endsWith(`.${ext.toLowerCase()}`))
-				if (isMediaFile) {
-					files.push({ ...(await pathToNamedPath(item)), source })
-					continue
-				}
-				setCollectingFolder(true)
-				try {
-					const expanded = await invoke<string[]>('glob_files', {
-						folder: item,
-						patterns: mediaExtensions,
-						recursive: preference.advancedTranscribeOptions.includeSubFolders,
-					})
-					for (const path of expanded) files.push({ ...(await pathToNamedPath(path)), source })
-				} catch {
-					files.push({ ...(await pathToNamedPath(item)), source })
-				} finally {
+	const enqueuePaths = useCallback(async (paths: string[], source: ProjectSource) => {
+		setCollectingFolder(true)
+		let media: Awaited<ReturnType<typeof collectMedia>>
+		try {
+			media = await collectMedia(
+				paths,
+				(folder) => invoke<string[]>('glob_files', { folder, patterns: mediaExtensions }),
+				(count) => {
 					setCollectingFolder(false)
-				}
-			}
-			if (files.length) enqueueRef.current(files)
+					return dialog.ask(m.transcribeAllFilesCount({ count: String(count) }), { title: m.transcribeAllFiles() })
+				},
+			)
+		} finally {
+			setCollectingFolder(false)
+		}
+		if (!media.found) {
+			toast.error(m.noMediaFound(), { position: 'bottom-center' })
+			return
+		}
+		const files: NamedPath[] = []
+		for (const path of media.files) files.push({ ...(await pathToNamedPath(path)), source })
+		enqueueRef.current(files)
+	}, [])
+
+	const addFiles = useCallback(
+		(paths: string[]) => {
+			setPanel('none')
+			void enqueuePaths(paths, 'file')
 		},
-		[preference.advancedTranscribeOptions.includeSubFolders],
+		[enqueuePaths],
 	)
-
-	// Deep links, "Open with Vibe" and single-instance arrivals collect in the files context;
-	// hand them to the queue like a manual pick, then clear so they are never enqueued twice.
-	useEffect(() => {
-		if (files.length === 0) return
-		setFiles([])
-		void enqueuePaths(files.map((file) => file.path), 'file')
-	}, [files, setFiles, enqueuePaths])
-
-	const dragging = useDropTarget(
-		useCallback(
-			(paths: string[]) => {
-				setPanel('none')
-				void enqueuePaths(paths, 'file')
-			},
-			[enqueuePaths],
-		),
-	)
+	const dragging = useDropTarget(addFiles)
+	// Without a model the setup page comes first, and the files wait for it. The saved path alone is no
+	// proof: its file may be gone, and leaving for setup would drop what was queued here.
+	useOpenedFiles(addFiles, modelChecked)
 
 	/** Downloaded files remain explicitly URL-sourced after they land on disk. */
 	const transcribeDownloads = useCallback(
@@ -153,7 +151,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 			if (!saved.open) return
 			setPanel('none')
 			const jobId = hydrate(saved.record, saved.recordPath, saved.mediaPath, 'record')
-			if (!jobId) return
 			if (saved.recovered) {
 				// An interrupted recording opens by itself with its banner; it is never transcribed unasked.
 				setRecoveredRecordings((previous) => ({ ...previous, [jobId]: { startedAt: saved.startedAt, durationMs: saved.durationMs } }))
@@ -197,7 +194,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 		await enqueuePaths(picked, 'file')
 	}, [enqueuePaths])
 
-	const startNew = useCallback(() => {
+	const startNew = useCallback(async () => {
+		if (!queue.keepsJobs() && queue.jobs.some((job) => job.saveFailed) && !(await dialog.ask(m.transcriptNotSavedDiscard(), { kind: 'warning' }))) return
 		queue.reset()
 		setPanel('none')
 	}, [queue])
@@ -242,12 +240,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 				reportCorruptModels(installed.filter((model) => !model.valid))
 				if (models.length === 0) {
 					preference.setModelPath(null)
-					if (!preference.skippedSetup) navigate('/setup')
-					return
-				}
-				if (!preference.modelPath || !models.some((model) => model.path === preference.modelPath)) {
+					if (!preference.skippedSetup) {
+						navigate('/setup')
+						return
+					}
+				} else if (!preference.modelPath || !models.some((model) => model.path === preference.modelPath)) {
 					preference.setModelPath(models[0].path)
 				}
+				setModelChecked(true)
 			} catch (error) {
 				console.error(error)
 				navigate('/setup')
@@ -263,19 +263,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 	// Results persist the moment they exist, so closing only warns when something would
 	// actually be lost: a run in flight, or finished results that never reached disk
 	// (saving disabled or failed).
-	const hasUnsavedResults = queue.jobs.some((job) => job.status === 'done' && !job.hydrated && !job.savedPath)
+	const hasUnsavedResults = queue.jobs.some(hasUnsavedText)
 	const recordingGuard = useMemo(
 		() => ({ isLive: () => isLive(recordingController.getSnapshot().phase), stopAndSave: recordingController.stopAndSave }),
 		[recordingController],
 	)
 	useConfirmExit(preference.closeToTray, queue.running || hasUnsavedResults, recordingGuard)
 
-	const mode: SessionMode = queue.jobs.length === 0 ? 'idle' : queue.running || queue.jobs.some((job) => job.status === 'queued') ? 'working' : 'done'
+	// Home is where nothing is selected: the queue may well be working behind it.
+	const mode: SessionMode = !queue.selectedJob ? 'idle' : queue.running || queue.jobs.some((job) => job.status === 'queued') ? 'working' : 'done'
 
 	const value = useMemo<Session>(
 		() => ({
 			mode,
 			queue,
+			timeLeft,
+			batchTimeLeft,
+			fasterModel,
 			summaries,
 			preference,
 			dragging,
@@ -292,6 +296,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 		[
 			mode,
 			queue,
+			timeLeft,
+			batchTimeLeft,
+			fasterModel,
 			summaries,
 			preference,
 			dragging,

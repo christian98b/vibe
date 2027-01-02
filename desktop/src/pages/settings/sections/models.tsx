@@ -109,6 +109,7 @@ export function ModelsSection({ vm, onOpenCatalog, focusDownload, onDownloadFocu
 							<Input
 								autoFocus
 								dir="auto"
+								data-own-escape
 								value={editingName}
 								onChange={(event) => setEditingName(event.target.value)}
 								onKeyDown={(event) => {
@@ -124,7 +125,7 @@ export function ModelsSection({ vm, onOpenCatalog, focusDownload, onDownloadFocu
 						<>
 							<Select
 								value={vm.preference.modelPath ?? undefined}
-								onValueChange={vm.selectModel}
+								onValueChange={(path) => vm.selectModel(path)}
 								onOpenChange={(open) => {
 									if (open) vm.loadModels()
 								}}>

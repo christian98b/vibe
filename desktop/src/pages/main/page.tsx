@@ -1,42 +1,15 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { m } from '~/paraglide/messages.js'
-import Layout, { SIDEBAR_STORAGE_KEY, TOGGLE_SIDEBAR_EVENT } from '~/components/layout'
+import { useAppShortcut } from '~/lib/app-shortcut'
+import Layout, { TOGGLE_SIDEBAR_EVENT } from '~/components/layout'
 import IdleHero from './components/idle-hero'
 import PlayerBar from './components/player-bar'
 import RecentsSidebar from './components/recents-sidebar'
+import RunChip from './components/run-chip'
 import SessionView from './components/session-view'
+import { useSidebarVisible } from './hooks/use-sidebar-visible'
 import { SessionProvider, useSession } from './session'
-
-/** Collapsed = hidden entirely; the state lives in localStorage so it survives a reload. */
-function useSidebarVisible() {
-	const [visible, setVisible] = useState(() => {
-		try {
-			// Open by default: only an explicit collapse keeps it shut.
-			return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) !== 'collapsed'
-		} catch {
-			return true
-		}
-	})
-
-	useEffect(() => {
-		function toggle() {
-			setVisible((previous) => {
-				const next = !previous
-				try {
-					window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? 'expanded' : 'collapsed')
-				} catch {
-					/* private mode — the toggle still works for this session */
-				}
-				return next
-			})
-		}
-		window.addEventListener(TOGGLE_SIDEBAR_EVENT, toggle)
-		return () => window.removeEventListener(TOGGLE_SIDEBAR_EVENT, toggle)
-	}, [])
-
-	return visible
-}
 
 function MainContent() {
 	const { mode, dragging } = useSession()
@@ -84,22 +57,24 @@ function MainContent() {
 
 /**
  * Sidebar visibility: user toggle everywhere; entering a multi-file (batch) session
- * closes it ONCE (its own file rail takes the space) but the toggle still reopens it.
+ * closes it ONCE (its own file rail takes the space) but the toggle still reopens it, and it stays
+ * open through a visit to home or to a saved transcript.
  */
 function useShowSidebar() {
 	const sidebarVisible = useSidebarVisible()
 	const { queue } = useSession()
-	const batch = queue.jobs.length > 1
-	const wasBatch = useRef(batch)
+	const batch = queue.files.length > 1
+	const railShown = batch && queue.selectedJob?.opened === false
+	const closedForBatch = useRef(false)
 	const visibleRef = useRef(sidebarVisible)
 	visibleRef.current = sidebarVisible
 
 	useEffect(() => {
-		if (batch && !wasBatch.current && visibleRef.current) {
-			window.dispatchEvent(new CustomEvent(TOGGLE_SIDEBAR_EVENT))
-		}
-		wasBatch.current = batch
-	}, [batch])
+		if (!batch) closedForBatch.current = false
+		if (!railShown || closedForBatch.current) return
+		closedForBatch.current = true
+		if (visibleRef.current) window.dispatchEvent(new CustomEvent(TOGGLE_SIDEBAR_EVENT))
+	}, [batch, railShown])
 
 	return sidebarVisible
 }
@@ -115,10 +90,14 @@ function PlayerSlot() {
 
 function Shell() {
 	const showSidebar = useShowSidebar()
+	const { browse, startNew } = useSession()
+	useAppShortcut('new', startNew)
+	useAppShortcut('open', () => void browse())
 
 	return (
 		<Layout
 			bottomBar={<PlayerSlot />}
+			titlebarEnd={<RunChip />}
 			sidebar={
 				<AnimatePresence initial={false}>
 					{showSidebar && (

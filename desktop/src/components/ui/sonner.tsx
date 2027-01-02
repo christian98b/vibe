@@ -11,7 +11,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
 			className="toaster group"
 			toastOptions={{
 				classNames: {
-					toast: 'group toast rounded-none border border-border bg-card text-card-foreground shadow-hard',
+					// A modal dialog turns the pointer off for the rest of the page; toasts stay clickable.
+					toast: 'group toast pointer-events-auto rounded-none border border-border bg-card text-card-foreground shadow-hard',
 					title: 'text-sm font-semibold',
 					description: 'text-sm text-muted-foreground',
 					actionButton: 'rounded-none bg-primary text-primary-foreground shadow-hard-sm hover:bg-primary/90',

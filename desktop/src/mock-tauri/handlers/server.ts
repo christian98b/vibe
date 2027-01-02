@@ -123,11 +123,12 @@ function fileExists(path: unknown): boolean {
  * Emits `download_progress` tuples in absolute bytes, starting at `fromTick` (a resumed download).
  * Resolves false when aborted mid-flight; `onTick` may throw to cut the connection.
  */
-async function runDownloadTicks(abortEvent: string, fromTick = 0, onTick?: (tick: number) => void): Promise<boolean> {
+async function runDownloadTicks(abortEvent: string, fromTick = 0, onTick?: (tick: number) => void, filename?: string): Promise<boolean> {
 	const total = 100_000_000
 	let aborted = false
-	const unsub = onMockEvent(abortEvent, () => {
-		aborted = true
+	const unsub = onMockEvent(abortEvent, (only) => {
+		// Like the backend: a named file stops only its own download.
+		if (typeof only !== 'string' || only === filename) aborted = true
 	})
 	try {
 		for (let tick = fromTick + 1; tick <= DOWNLOAD_TICKS; tick += 1) {
@@ -153,7 +154,7 @@ function runTranscribe(
 			return
 		}
 		// `localStorage['mock-transcribe-error'] = 'disk_full' | 'busy' | 'out_of_memory' |
-		// 'server_binary_missing'` fails the next transcription once with that code.
+		// 'server_binary_missing' | 'cannot_resume'` fails the next transcription once with that code.
 		for (const [code, message] of Object.entries(INJECTABLE_ERRORS)) {
 			if (!injectOnce('mock-transcribe-error', code)) continue
 			setTimeout(() => reject(serverError(code, message)), 400)
@@ -184,8 +185,18 @@ function runTranscribe(
 		const startedAt = Date.now()
 		let timer: ReturnType<typeof setInterval> | null = null
 		let unsub: (() => void) | null = null
-		let index = 0
+		// Like the engine: a checkpoint continues after the lines before it, and only the rest comes back.
+		const first = options.resume_from === undefined ? 0 : Number(options.resume_from)
+		let index = first
 		let settled = false
+
+		function finish(written: Segment[]) {
+			resolve({
+				processing_time: { secs: Math.max(1, Math.round((Date.now() - startedAt) / 1000)), nanos: 0 },
+				segments: written,
+				word_segments: undefined,
+			})
+		}
 
 		function cleanup() {
 			if (timer !== null) {
@@ -198,30 +209,34 @@ function runTranscribe(
 			}
 		}
 
-		// Like the backend: only an abort naming this transcription stops it.
+		// Like the backend: only an abort naming this transcription stops it, and it resolves with the lines so far.
 		function onAbort(payload?: unknown) {
 			if (settled || typeof transcriptionId !== 'string' || payload !== transcriptionId) return
 			settled = true
 			cleanup()
-			reject(serverError('aborted', 'transcription aborted'))
+			finish(segments.slice(first, index))
 		}
+
+		// `localStorage['mock-transcribe-minutes'] = '10'` is a long file: one percent at a time over that
+		// many minutes, so the time left shows after the first one.
+		const longMinutes = Number(knob('mock-transcribe-minutes'))
+		const steps = longMinutes > 0 ? 100 : segments.length
+		let step = Math.round((first / segments.length) * steps)
 
 		function tick() {
 			if (settled) return
-			const segment = segments[index]
-			index += 1
-			emitMockEvent('transcribe_progress', { jobId: transcriptionId, progress: Math.round((index / segments.length) * 100) })
-			if (segment) {
+			step += 1
+			emitMockEvent('transcribe_progress', { jobId: transcriptionId, progress: Math.round((step / steps) * 100) })
+			while (index < Math.ceil((step / steps) * segments.length)) {
+				const segment = segments[index]
+				index += 1
 				emitMockEvent('new_segment', { jobId: transcriptionId, segment })
+				if (options.checkpoints) emitMockEvent('transcribe_checkpoint', { state: String(index), time: segment.stop / 100, segments: index - first })
 			}
-			if (index >= segments.length) {
+			if (step >= steps) {
 				settled = true
 				cleanup()
-				resolve({
-					processing_time: { secs: Math.max(1, Math.round((Date.now() - startedAt) / 1000)), nanos: 0 },
-					segments,
-					word_segments: undefined,
-				})
+				finish(segments.slice(first))
 			}
 		}
 
@@ -231,8 +246,8 @@ function runTranscribe(
 		stages.forEach((stage, at) => setTimeout(() => !settled && emitMockEvent('transcribe_stage', { jobId: transcriptionId, stage }), at * TRANSCRIBE_STAGE_MS))
 		setTimeout(() => {
 			if (settled) return
-			emitMockEvent('transcribe_progress', { jobId: transcriptionId, progress: 0 })
-			timer = setInterval(tick, TRANSCRIBE_SEGMENT_INTERVAL_MS)
+			emitMockEvent('transcribe_progress', { jobId: transcriptionId, progress: Math.round((first / segments.length) * 100) })
+			timer = setInterval(tick, longMinutes > 0 ? (longMinutes * 60_000) / steps : TRANSCRIBE_SEGMENT_INTERVAL_MS)
 		}, stages.length * TRANSCRIBE_STAGE_MS)
 	})
 }
@@ -242,6 +257,7 @@ const INJECTABLE_ERRORS: Record<string, string> = {
 	busy: 'another transcription is still running',
 	out_of_memory: 'failed to allocate 3.1 GiB for the model',
 	server_binary_missing: 'vibe-server was not found next to the app',
+	cannot_resume: 'the audio is not the same',
 }
 
 export const serverHandlers: CommandHandlerMap = {
@@ -275,15 +291,28 @@ export const serverHandlers: CommandHandlerMap = {
 
 	// `localStorage['mock-model-download'] = 'corrupt'` makes the next downloads fail verification
 	// the way the backend words it, to try the retry path. `= 'interrupted'` cuts the connection
-	// at 62% once: the partial file is kept, and the retry carries on from there.
+	// at 62% once: the partial file is kept, and the retry carries on from there. `= 'disk_full'`
+	// finds no room for the file once.
 	download_model: async (args) => {
 		const path = String(args.path ?? `${MODELS_FOLDER}/${DEFAULT_MODEL_FILE}`)
+		if (injectOnce('mock-model-download', 'disk_full')) {
+			await sleep(400)
+			throw { ...serverError('disk_full', 'Not enough disk space'), needed: 1_624_555_275, available: 212_000_000, folder: MODELS_FOLDER }
+		}
 		const cutAt = injectOnce('mock-model-download', 'interrupted') ? Math.round(DOWNLOAD_TICKS * 0.62) : -1
-		const completed = await runDownloadTicks('abort_download', partialDownloads.get(path) ?? 0, (tick) => {
-			partialDownloads.set(path, tick)
-			if (tick === cutAt)
-				throw serverError('download_interrupted', `connection lost; tried ${1 + (Array.isArray(args.mirrors) ? args.mirrors.length : 0)} address(es)`)
-		})
+		const completed = await runDownloadTicks(
+			'abort_download',
+			partialDownloads.get(path) ?? 0,
+			(tick) => {
+				partialDownloads.set(path, tick)
+				if (tick === cutAt)
+					throw serverError(
+						'download_interrupted',
+						`connection lost; tried ${1 + (Array.isArray(args.mirrors) ? args.mirrors.length : 0)} address(es)`,
+					)
+			},
+			path.split('/').pop(),
+		)
 		if (!completed) {
 			// Cancelling is the user giving up on the file: the partial goes with it.
 			partialDownloads.delete(path)
@@ -328,6 +357,7 @@ export const serverHandlers: CommandHandlerMap = {
 
 	// The store mock already keeps every value; the atomic file write has nothing left to do here.
 	save_app_config: () => undefined,
+	get_config_path: () => 'app_config.json',
 
 	get_api_base_url: () => apiBaseUrl,
 

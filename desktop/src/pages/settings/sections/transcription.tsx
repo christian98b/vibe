@@ -1,5 +1,5 @@
 import * as dialog from '@tauri-apps/plugin-dialog'
-import { Trash2 } from 'lucide-react'
+import { ChevronRight, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { m } from '~/paraglide/messages.js'
@@ -51,12 +51,19 @@ function DeleteAllProjectsRow({ projectsPath }: { projectsPath: string | null })
 			onClick={() => void deleteAll()}
 			disabled={deleting || !count}
 			destructive
-			activateOnClick
 		/>
 	)
 }
 
-export function TranscriptionSection({ vm, onOpenAutoExport }: { vm: SettingsViewModel; onOpenAutoExport: () => void }) {
+export function TranscriptionSection({
+	vm,
+	onOpenAutoExport,
+	onOpenDictionary,
+}: {
+	vm: SettingsViewModel
+	onOpenAutoExport: () => void
+	onOpenDictionary: () => void
+}) {
 	const projectsPath = vm.preference.projectsPath ?? vm.defaultProjectsPath
 	const autoExport = vm.preference.autoExport
 
@@ -67,6 +74,12 @@ export function TranscriptionSection({ vm, onOpenAutoExport }: { vm: SettingsVie
 				<div className="[&>div]:flex [&>div]:min-h-[52px] [&>div]:items-center [&>div]:justify-between [&>div]:gap-4 [&>div]:space-y-0 [&>div]:px-4 [&>div]:py-2.5 [&_label]:text-sm [&_label]:font-normal [&_button]:h-9 [&_button]:w-52 [&_button]:rounded-none">
 					<LanguageInput />
 				</div>
+				<ActionRow
+					label={m.dictionary()}
+					description={m.dictionaryInfo()}
+					icon={<ChevronRight className="h-4 w-4 rtl:rotate-180" />}
+					onClick={onOpenDictionary}
+				/>
 				<SettingsRow label={m.autoExport()} description={autoExport.enabled ? describeAutoExport(autoExport) : m.autoExportInfo()}>
 					<div className="flex items-center gap-3">
 						<Button variant="outline" size="sm" className="rounded-none" onClick={onOpenAutoExport}>
@@ -91,11 +104,11 @@ export function TranscriptionSection({ vm, onOpenAutoExport }: { vm: SettingsVie
 						</span>
 					}>
 					{vm.preference.projectsPath && (
-						<Button variant="ghost" size="sm" onMouseDown={vm.resetProjectsPath}>
+						<Button variant="ghost" size="sm" onClick={vm.resetProjectsPath}>
 							{m.resetToDefault()}
 						</Button>
 					)}
-					<Button variant="outline" size="sm" onMouseDown={vm.changeProjectsPath}>
+					<Button variant="outline" size="sm" onClick={vm.changeProjectsPath}>
 						{m.changeProjectsFolder()}
 					</Button>
 				</SettingsRow>

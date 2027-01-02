@@ -44,6 +44,12 @@ tokio-util = { version = "0.7", features = ["codec", "io"] }
 bytes = "1"
 # Verify downloaded models against the catalog hash
 sha2 = "0.10"
+# Unpacking the Deno release (cmd/js_runtime.rs): deflate only, which is all its zips use.
+# flate2 is named for its default pure Rust backend; zip alone would pick none.
+zip = { version = "4.6.1", default-features = false, features = ["deflate-flate2"] }
+flate2 = "1"
+# Free space on the drive a model is downloaded to
+fs4 = "0.13"
 once_cell = "1.21.3"
 serde = { version = "^1.0.228", features = ["derive"] }
 url = "2.5.8"
@@ -74,6 +80,10 @@ notify = "8"
 chrono = "0.4.43"
 crash-handler = "0.7.0"
 urlencoding = "2.1.3"
+# Installed fonts for the PDF export, for scripts its own font lacks (cmd/fonts.rs)
+fontdb = "0.23"
+ttf-parser = "0.25"
+unicode-script = "0.5"
 bytemuck = "1.24.0"
 which = "8"
 enigo = "0.3"
@@ -89,6 +99,9 @@ base64 = "0.22"
 [dev-dependencies]
 # Reads the recorder's WAV files back in tests, as an independent check of its own headers
 hound = "3.5.1"
+# A window without a webview, to check what the real capabilities allow
+tauri = { version = "2", features = ["test"] }
+http = "1"
 
 # Linux
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -96,6 +109,10 @@ openssl = { version = "0.10.75", features = ["vendored"] }
 # The crate cpal's pulseaudio host is built on, used directly only to ask the sound server its
 # name: PulseAudio and PipeWire need different capture buffers (recorder/linux.rs)
 pulseaudio = "0.3.2"
+
+# Stopping yt-dlp together with the processes it starts (cmd/process_tree.rs)
+[target.'cfg(unix)'.dependencies]
+libc = "0.2.180"
 
 # Windows
 [target.'cfg(windows)'.dependencies]
@@ -112,9 +129,9 @@ libc-stdhandle = "=0.1.0"
 # macOS
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.4"
-objc2-app-kit = { version = "0.3.2", features = ["NSApplication", "NSWindow", "NSOpenPanel", "NSSavePanel", "NSPanel"] }
+objc2-app-kit = { version = "0.3.2", features = ["NSApplication", "NSColor", "NSWindow", "NSOpenPanel", "NSSavePanel", "NSPanel"] }
 objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std", "AVCaptureDevice", "AVMediaFormat", "block2"] }
-objc2-foundation = { version = "0.3.2", features = ["NSArray", "NSString", "NSURL"] }
+objc2-foundation = { version = "0.3.2", features = ["NSArray", "NSError", "NSString", "NSURL", "NSValue"] }
 tauri-nspanel = "2.1.1"
 block2 = "0.6.2"
 # The private TCC framework, for the System Audio Recording permission (system_audio.rs)

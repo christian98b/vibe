@@ -7,7 +7,7 @@ import logoUrl from '../../../design/logo.svg?url'
 import { getDictationIndicatorState, type DictationIndicatorState } from '~/lib/dictation-indicator'
 
 export default function DictationIndicatorWindow() {
-	const [state, setState] = useState<DictationIndicatorState>({ sessionId: 0, status: 'recording' })
+	const [state, setState] = useState<DictationIndicatorState | null>(null)
 
 	useLayoutEffect(() => {
 		document.title = m.appTitle()
@@ -23,11 +23,14 @@ export default function DictationIndicatorWindow() {
 				if (initialState) setState(initialState)
 			})
 			.catch(console.error)
-		const unlisten = listen<DictationIndicatorState>('dictation-indicator-state', ({ payload }) => setState(payload))
+		const unlisten = listen<DictationIndicatorState | null>('dictation-indicator-state', ({ payload }) => setState(payload))
 		return () => {
 			unlisten.then((stop) => stop())
 		}
 	}, [])
+
+	// Between dictations the window stays loaded but hidden: draw nothing, so nothing animates in it.
+	if (!state) return null
 
 	const content = {
 		recording: {
@@ -37,7 +40,7 @@ export default function DictationIndicatorWindow() {
 		transcribing: { icon: <LoaderCircle className="h-4 w-4 animate-spin text-signal" />, label: m.dictationIndicatorTranscribing() },
 		completed: {
 			icon: <Check className="h-4 w-4 text-emerald-400" />,
-			label: state.output === 'type' ? m.dictationIndicatorInserted() : m.dictationIndicatorCopied(),
+			label: state.output === 'type' || state.output === 'both' ? m.dictationIndicatorInserted() : m.dictationIndicatorCopied(),
 		},
 		error: { icon: <AlertTriangle className="h-4 w-4 text-red-400" />, label: state.message || m.dictationIndicatorError() },
 	}[state.status]
@@ -48,7 +51,14 @@ export default function DictationIndicatorWindow() {
 				<img src={logoUrl} alt="" className="h-6 w-6 shrink-0 rounded-none" />
 				<span className="h-5 w-px bg-white/12" />
 				<span className="shrink-0">{content.icon}</span>
-				<span className="truncate">{content.label}</span>
+				{state.status === 'recording' && state.replacementMicrophone ? (
+					<span className="min-w-0 text-xs leading-4">
+						<span className="block truncate text-amber-300">{m.recordingDeviceNotOpenedTitle()}</span>
+						<bdi className="block truncate text-zinc-400">{state.replacementMicrophone}</bdi>
+					</span>
+				) : (
+					<span className="truncate">{content.label}</span>
+				)}
 			</div>
 		</div>
 	)

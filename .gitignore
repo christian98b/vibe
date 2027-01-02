@@ -54,3 +54,6 @@ plans/*
 !plans/windows-arm-support/
 !plans/audit-fixes/
 *.parquet
+
+# Collected by release.yml on Windows.
+desktop/src-tauri/vc-runtime/

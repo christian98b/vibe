@@ -1,4 +1,5 @@
 import { ReactNode, useLayoutEffect, useRef, useState } from 'react'
+import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { m } from '~/paraglide/messages.js'
 import {
@@ -20,13 +21,14 @@ import {
 import { openUrl } from '@tauri-apps/plugin-opener'
 import * as config from '~/lib/config'
 import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip'
-import { ModifyState } from '~/lib/types'
 import { viewModel } from './view-model'
 import { Button } from '~/components/ui/button'
+import { DialogClose, DialogTitle } from '~/components/ui/dialog'
 import { AdvancedSection } from './sections/advanced'
 import { AutoExportSection } from './sections/auto-export'
 import { ApiSection } from './sections/api'
 import { DictationSection } from './sections/dictation'
+import { DictionarySection } from './sections/dictionary'
 import { GeneralSection } from './sections/general'
 import { ModelCatalogSection } from './sections/model-catalog'
 import { ModelsSection } from './sections/models'
@@ -41,13 +43,12 @@ import { WhisperOptionsSection } from './sections/whisper-options'
 import { AudioProcessingSection } from './sections/audio-processing'
 
 interface SettingsPageProps {
-	setVisible: ModifyState<boolean>
 	scrollTo?: string
 }
 
 type SectionId = 'general' | 'transcription' | 'models' | 'ai' | 'tuning' | 'recording' | 'dictation' | 'phone' | 'api' | 'privacy' | 'advanced'
 
-type Subpage = 'model-catalog' | 'auto-export' | 'ai-summary' | 'ai-dictation' | 'whisper-options' | 'audio-processing' | 'phone-pairing'
+type Subpage = 'model-catalog' | 'auto-export' | 'dictionary' | 'ai-summary' | 'ai-dictation' | 'whisper-options' | 'audio-processing' | 'phone-pairing'
 
 interface SettingsSection {
 	id: SectionId
@@ -58,7 +59,7 @@ interface SettingsSection {
 /** Sidebar items, split into visually separated runs — no group headings. */
 type SettingsGroup = SettingsSection[]
 
-export default function SettingsPage({ setVisible, scrollTo }: SettingsPageProps) {
+export default function SettingsPage({ scrollTo }: SettingsPageProps) {
 	const vm = viewModel()
 
 	const groups: SettingsGroup[] = [
@@ -90,6 +91,7 @@ export default function SettingsPage({ setVisible, scrollTo }: SettingsPageProps
 		'audio-processing': { section: 'tuning', title: m.audioProcessing() },
 		'model-catalog': { section: 'models', title: m.modelCatalogTitle() },
 		'auto-export': { section: 'transcription', title: m.autoExport() },
+		dictionary: { section: 'transcription', title: m.dictionary() },
 		'phone-pairing': { section: 'phone', title: m.pairAPhone() },
 		'ai-summary': { section: 'ai', title: m.aiSummaryTask() },
 		'ai-dictation': { section: 'ai', title: m.aiDictationTask() },
@@ -105,6 +107,8 @@ export default function SettingsPage({ setVisible, scrollTo }: SettingsPageProps
 	const [animateInnerNavigation, setAnimateInnerNavigation] = useState(false)
 	const reducedMotion = useReducedMotion()
 	const contentRef = useRef<HTMLDivElement>(null)
+	const dialogRef = useRef<HTMLDivElement>(null)
+	const openedFromRef = useRef<Element | null>(null)
 	const viewportRef = useRef<HTMLDivElement>(null)
 	const previousHeightRef = useRef<number | null>(null)
 	const navigationSpring = reducedMotion || !animateInnerNavigation ? { duration: 0 } : { type: 'spring' as const, stiffness: 450, damping: 42, mass: 1 }
@@ -142,15 +146,36 @@ export default function SettingsPage({ setVisible, scrollTo }: SettingsPageProps
 
 	return (
 		<div className="flex min-h-screen items-center justify-center p-6">
-			<div
-				onMouseDown={(event) => event.stopPropagation()}
-				className="flex h-[640px] max-h-[calc(100dvh-3rem)] w-full max-w-3xl overflow-hidden rounded-none border border-line bg-paper shadow-hard-accent">
+			<DialogPrimitive.Content
+				ref={dialogRef}
+				aria-describedby={undefined}
+				onOpenAutoFocus={(event) => {
+					// Not the close button, which would be the first control: a stray Enter would shut it again.
+					event.preventDefault()
+					openedFromRef.current = document.activeElement
+					dialogRef.current?.focus()
+				}}
+				onCloseAutoFocus={(event) => {
+					// Settings opens from many places, so there is no single trigger for Radix to return to.
+					event.preventDefault()
+					if (openedFromRef.current instanceof HTMLElement) openedFromRef.current.focus()
+				}}
+				onEscapeKeyDown={(event) => {
+					// A field that cancels its own edit on Esc keeps the key.
+					if (event.target instanceof Element && event.target.closest('[data-own-escape]')) event.preventDefault()
+				}}
+				onPointerDownOutside={(event) => {
+					if (event.target instanceof Element && event.target.closest('[data-sonner-toaster]')) event.preventDefault()
+				}}
+				className="flex h-[640px] max-h-[calc(100dvh-3rem)] w-full max-w-3xl overflow-hidden rounded-none border border-line bg-paper shadow-hard-accent outline-none">
 				<div className="flex w-56 shrink-0 flex-col border-e border-line bg-metal p-3">
 					<div className="mb-2 flex items-center justify-between px-1 pb-1">
-						<span className="text-sm font-semibold text-ink">{m.settings()}</span>
-						<Button onMouseDown={() => setVisible(false)} variant="ghost" size="iconSm" className="h-7 w-7 rounded-none" aria-label={m.close()}>
-							<X className="h-4 w-4" />
-						</Button>
+						<DialogTitle className="text-sm font-semibold leading-normal tracking-normal text-ink">{m.settings()}</DialogTitle>
+						<DialogClose asChild>
+							<Button variant="ghost" size="iconSm" aria-label={m.close()} className="h-7 w-7 rounded-none">
+								<X className="h-4 w-4" />
+							</Button>
+						</DialogClose>
 					</div>
 					<nav aria-label={m.settings()} className="flex-1 overflow-y-auto">
 						{groups.map((group, index) => (
@@ -213,7 +238,7 @@ export default function SettingsPage({ setVisible, scrollTo }: SettingsPageProps
 										className="h-7 w-6 rounded-none"
 										onClick={() => navigateInside(null)}
 										aria-label={m.back()}>
-										<ArrowLeft className="h-4 w-4" />
+										<ArrowLeft className="h-4 w-4 rtl:rotate-180" />
 									</Button>
 								</motion.div>
 							)}
@@ -226,12 +251,17 @@ export default function SettingsPage({ setVisible, scrollTo }: SettingsPageProps
 							{subpage === 'whisper-options' && <WhisperOptionsSection vm={vm} />}
 							{subpage === 'audio-processing' && <AudioProcessingSection vm={vm} />}
 							{subpage === 'auto-export' && <AutoExportSection vm={vm} />}
+							{subpage === 'dictionary' && <DictionarySection vm={vm} />}
 							{subpage === 'ai-summary' && <AiPromptSection vm={vm} task="summary" />}
 							{subpage === 'ai-dictation' && <AiPromptSection vm={vm} task="dictation" />}
 							{!subpage && activeSection === 'general' && <GeneralSection vm={vm} />}
 
 							{!subpage && activeSection === 'transcription' && (
-								<TranscriptionSection vm={vm} onOpenAutoExport={() => openSubpage('auto-export')} />
+								<TranscriptionSection
+									vm={vm}
+									onOpenAutoExport={() => openSubpage('auto-export')}
+									onOpenDictionary={() => openSubpage('dictionary')}
+								/>
 							)}
 
 							{subpage === 'model-catalog' && (
@@ -282,7 +312,7 @@ export default function SettingsPage({ setVisible, scrollTo }: SettingsPageProps
 						</div>
 					</div>
 				</div>
-			</div>
+			</DialogPrimitive.Content>
 		</div>
 	)
 }

@@ -7,6 +7,7 @@ mod parent;
 mod pull;
 mod runtime_policy;
 mod server;
+mod short_clip;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
